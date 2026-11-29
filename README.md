@@ -16,8 +16,32 @@ Greece trip planner. Point `BASE_URL` at a different site and adapt the page obj
 | 6 | "I plan on my phone" | No horizontal overflow on mobile viewports |
 | - | Availability (HTTP) | Greece and Crete pages return 200 HTML and mention the destination |
 
-Projects: desktop Chrome and Firefox, mobile Chrome (Pixel 7) and Safari (iPhone 14), plus an HTTP-only `availability` project.
+Projects: desktop Chrome and Firefox, mobile Chrome (Pixel 7) and Safari (iPhone 14), an HTTP-only `availability` project, `e2e` (full-stack) and `performance`.
 Locale is `en-US` and timezone `Europe/Athens`.
+
+## Three agents, one framework
+
+Each layer is owned by its own coding agent (charters in `.claude/agents/`, summary in `AGENTS.md`):
+
+| Agent | Layer | Run | CI job |
+| --- | --- | --- | --- |
+| `ui-test-agent` | browser journeys (`tests/ui`, `pages`, `fixtures`) | `npm run test:ui` | `ui-agent` |
+| `api-test-agent` | HTTP/backend (`tests/api`, `utils/api`) | `npm run test:api` | `api-agent` |
+| `perf-test-agent` | budgets and vitals (`tests/perf`, `utils/perf.ts`) | `npm run test:perf` | `performance` |
+| shared | full-stack scenarios (`tests/e2e`) | `npm run test:e2e` | `fullstack` |
+
+`npm run check:boundaries` enforces the split (for example, UI tests may not use the `request` fixture).
+URL paths live in one place, `utils/routes.ts`.
+
+### Full-stack scenario
+`tests/e2e/guides-fullstack.spec.ts` asks the backend what the guides list contains, checks the browser
+shows the same itineraries, opens one as a traveller would, then confirms the backend page and the UI page
+agree (title), with no backend 5xx during the journey.
+
+## Performance tests
+11 tests under `tests/perf` (cold-load medians, web vitals, page weight, Slow 4G + 4x CPU throttle,
+interaction feedback, server latency and compression). Budgets are in `utils/perf.ts` and overridable
+via `PERF_*` environment variables. CI summary tables come from `scripts/perf-summary.js`.
 
 ## Layout
 
@@ -48,5 +72,3 @@ npm run report           # open HTML report
   site can change or rate-limit CI traffic; the daily scheduled run exists to catch drift.
 - Journey 3 and 4 accept either outcome (action succeeds or a sign-in prompt appears)
   because anonymous behaviour may differ from site to site.
-- Locators were written from the page's published structure, not from a live
-  browser session, so expect to tune a few on the first real run.

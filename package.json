@@ -8,14 +8,17 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:api": "playwright test --project=availability",
     "test:headed": "playwright test --headed",
-    "test:ui": "playwright test --ui",
     "report": "playwright show-report",
     "codegen": "playwright codegen",
     "install:browsers": "playwright install --with-deps",
     "lint:types": "tsc --noEmit",
-    "test:functional": "playwright test --project=desktop-chrome --project=desktop-firefox --project=mobile-chrome --project=mobile-safari --project=availability",
+    "test:functional": "playwright test --project=desktop-chrome --project=desktop-firefox --project=mobile-chrome --project=mobile-safari --project=availability --project=e2e",
     "test:perf": "playwright test --project=performance --workers=1 && node scripts/perf-summary.js",
-    "perf:summary": "node scripts/perf-summary.js"
+    "perf:summary": "node scripts/perf-summary.js",
+    "test:ui-mode": "playwright test --ui",
+    "test:ui": "playwright test --project=desktop-chrome --project=desktop-firefox --project=mobile-chrome --project=mobile-safari",
+    "test:e2e": "playwright test --project=e2e",
+    "check:boundaries": "node scripts/check-boundaries.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",

@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures';
+import { routes } from '../../utils/routes';
 
 /**
  * Real-world traveller journeys for planning a trip to Greece.
@@ -89,7 +90,7 @@ test.describe('Journey 5: "Show me how others planned Greece"', () => {
   });
 
   test('a 7-day Greece itinerary is available to browse', async ({ page }) => {
-    await page.goto('/view/tplfdvudmy/greece-guide--7-day-itinerary');
+    await page.goto(routes.sevenDayItinerary);
     await expect(page).toHaveTitle(/Greece/i);
     await expect(page.getByText(/day\s*1/i).first()).toBeVisible();
   });

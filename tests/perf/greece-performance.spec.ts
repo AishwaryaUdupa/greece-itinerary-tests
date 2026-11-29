@@ -9,6 +9,7 @@ import {
   readNavMetrics,
   record,
 } from '../../utils/perf';
+import { routes } from '../../utils/routes';
 
 /**
  * Performance scenarios from a Greece traveller's point of view:
@@ -18,9 +19,9 @@ import {
  */
 
 const pages = [
-  { name: 'Greece trip planner', path: '/tp/88375/greece-trip-planner' },
-  { name: 'Greece guides list', path: '/guides/88375/greece-itineraries-and-travel-guides' },
-  { name: '7-day Greece itinerary', path: '/view/tplfdvudmy/greece-guide--7-day-itinerary' },
+  { name: 'Greece trip planner', path: routes.planner },
+  { name: 'Greece guides list', path: routes.guides },
+  { name: '7-day Greece itinerary', path: routes.sevenDayItinerary },
 ];
 
 test.setTimeout(120_000);
@@ -93,7 +94,7 @@ test.describe('Traveller on mobile data', () => {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await installVitalsObservers(page);
 
-    await page.goto('/tp/88375/greece-trip-planner', { waitUntil: 'load', timeout: 90_000 });
+    await page.goto(routes.planner, { waitUntil: 'load', timeout: 90_000 });
     const m = await readNavMetrics(page);
     const planner = new GreeceTripPlannerPage(page);
     await expect(planner.heading).toBeVisible();

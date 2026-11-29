@@ -1,14 +1,15 @@
 import { test, expect } from '@playwright/test';
+import { routes } from '../../utils/routes';
 
 /**
  * HTTP-level checks that the pages a Greece traveller lands on are up,
  * served as HTML, and not accidentally blocked or redirected away.
  */
 const greecePages = [
-  { name: 'Greece trip planner', path: '/tp/88375/greece-trip-planner', mustMention: /Greece/i },
-  { name: 'Crete (Kreta) trip planner', path: '/tp/9628/kreta-trip-planner', mustMention: /Kreta|Crete/i },
-  { name: 'Greece itineraries and guides', path: '/guides/88375/greece-itineraries-and-travel-guides', mustMention: /Greece/i },
-  { name: 'Greece 7-day itinerary', path: '/view/tplfdvudmy/greece-guide--7-day-itinerary', mustMention: /Greece/i },
+  { name: 'Greece trip planner', path: routes.planner, mustMention: /Greece/i },
+  { name: 'Crete (Kreta) trip planner', path: routes.crete, mustMention: /Kreta|Crete/i },
+  { name: 'Greece itineraries and guides', path: routes.guides, mustMention: /Greece/i },
+  { name: 'Greece 7-day itinerary', path: routes.sevenDayItinerary, mustMention: /Greece/i },
 ];
 
 for (const p of greecePages) {
@@ -21,6 +22,6 @@ for (const p of greecePages) {
 }
 
 test('unknown trip page returns a not-found response, not a server error', async ({ request }) => {
-  const res = await request.get('/tp/0/this-trip-does-not-exist');
+  const res = await request.get(routes.unknownTrip);
   expect(res.status()).toBeLessThan(500);
 });

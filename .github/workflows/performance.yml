@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm run check:boundaries
       - run: npx playwright install --with-deps chromium
       - name: Run performance tests (single worker)
         run: npx playwright test --project=performance --workers=1

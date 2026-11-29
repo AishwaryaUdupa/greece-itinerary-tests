@@ -8,24 +8,68 @@ on:
   schedule:
     - cron: '30 3 * * *' # daily, catches the site changing under us
 
+# One job per agent so each layer reports (and fails) on its own.
 jobs:
-  test:
+  ui-agent:
+    name: ui-agent (browser journeys)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+        with: { node-version: 22 }
       - run: npm install
+      - run: npm run check:boundaries
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:functional
-        env:
-          BASE_URL: ${{ vars.BASE_URL }}
+      - run: npm run test:ui
+        env: { BASE_URL: '${{ vars.BASE_URL }}' }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: ui-agent-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  api-agent:
+    name: api-agent (HTTP/backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run check:boundaries
+      - run: npm run test:api
+        env: { BASE_URL: '${{ vars.BASE_URL }}' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-agent-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  fullstack:
+    name: fullstack (backend + frontend in one test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run check:boundaries
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env: { BASE_URL: '${{ vars.BASE_URL }}' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: fullstack-report
           path: |
             playwright-report/
             test-results/

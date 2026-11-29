@@ -39,8 +39,10 @@ export default defineConfig({
     // Traveller browsing on a phone while commuting
     { name: 'mobile-chrome', testDir: './tests/ui', use: { ...devices['Pixel 7'] } },
     { name: 'mobile-safari', testDir: './tests/ui', use: { ...devices['iPhone 14'] } },
-    // HTTP-level availability checks for key planning pages (no browser)
+    // API agent: HTTP-level backend checks (no browser)
     { name: 'availability', testDir: './tests/api' },
+    // Full-stack scenarios: backend + frontend asserted together in one test
+    { name: 'e2e', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'] } },
     // Performance budgets (run alone with --workers=1; see .github/workflows/performance.yml)
     { name: 'performance', testDir: './tests/perf', retries: 0, use: { ...devices['Desktop Chrome'] } },
   ],

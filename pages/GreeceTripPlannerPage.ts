@@ -1,12 +1,13 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { routes } from '../utils/routes';
 
 /**
  * Wanderlog "Greece Trip Planner" landing page.
  * Locators are role/text based (no CSS classes) so they survive restyling.
  */
 export class GreeceTripPlannerPage extends BasePage {
-  readonly path = '/tp/88375/greece-trip-planner';
+  readonly path = routes.planner;
 
   readonly heading: Locator;
   readonly startDate: Locator;

@@ -1,9 +1,10 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { routes } from '../utils/routes';
 
 /** Wanderlog "Greece itineraries and travel guides" listing. */
 export class GreeceGuidesPage extends BasePage {
-  readonly path = '/guides/88375/greece-itineraries-and-travel-guides';
+  readonly path = routes.guides;
 
   readonly heading: Locator;
   readonly itineraryLinks: Locator;
