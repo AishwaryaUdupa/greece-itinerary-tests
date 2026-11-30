@@ -1,0 +1,33 @@
+name: PR fast gate
+
+# Critical-path subset (@smoke) on one browser: roughly a minute of feedback per
+# pull request. The full cross-browser suite runs on main and nightly instead.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pr-fast-${{ github.ref }}
+  cancel-in-progress: true # a newer push makes the older run pointless
+
+jobs:
+  critical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run check:boundaries
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:critical
+        env: { BASE_URL: '${{ vars.BASE_URL }}' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pr-fast-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

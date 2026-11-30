@@ -38,6 +38,19 @@ URL paths live in one place, `utils/routes.ts`.
 shows the same itineraries, opens one as a traveller would, then confirms the backend page and the UI page
 agree (title), with no backend 5xx during the journey.
 
+## Return-on-investment tests
+Added because they guard what costs the most when it breaks, for the least upkeep:
+
+| Test | Layer | Why it pays off |
+| --- | --- | --- |
+| `tests/api/seo.spec.ts` | API | Lost title/description/canonical/indexability quietly kills search traffic |
+| `tests/api/security.spec.ts` | API | HTTPS redirect, HSTS, nosniff, no leaked internals; milliseconds to run |
+| `tests/ui/accessibility.spec.ts` | UI | axe scan per key page; critical violations fail, serious ones are annotated |
+| `tests/ui/runtime-health.spec.ts` | UI | Catches pages that "load" but throw script errors or hit 5xx on first-party calls |
+
+Pipeline shape: `npm run test:critical` (`@smoke`, Chrome only) gates every pull request via `pr-fast.yml`;
+the full cross-browser suite runs on main and nightly.
+
 ## Performance tests
 11 tests under `tests/perf` (cold-load medians, web vitals, page weight, Slow 4G + 4x CPU throttle,
 interaction feedback, server latency and compression). Budgets are in `utils/perf.ts` and overridable

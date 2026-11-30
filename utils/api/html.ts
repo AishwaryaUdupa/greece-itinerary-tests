@@ -27,3 +27,22 @@ export function extractItineraryPaths(html: string): string[] {
 export function normalise(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase();
 }
+
+/** Content of a <meta name|property="..."> tag, or '' when absent. */
+export function extractMeta(html: string, key: string): string {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const k = tag.match(/\b(?:name|property)=["']([^"']+)["']/i)?.[1];
+    if (k?.toLowerCase() === key.toLowerCase()) {
+      return decodeEntities(tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? '').trim();
+    }
+  }
+  return '';
+}
+
+/** href of <link rel="canonical">, or '' when absent. */
+export function extractCanonical(html: string): string {
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    if (/\brel=["']canonical["']/i.test(tag)) return tag.match(/\bhref=["']([^"']*)["']/i)?.[1] ?? '';
+  }
+  return '';
+}

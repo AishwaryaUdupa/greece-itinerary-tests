@@ -1,9 +1,9 @@
 name: Greece Itinerary Tests
+# Full suite: every push to main, nightly, or on demand. Pull requests get the fast gate in pr-fast.yml.
 
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
   schedule:
     - cron: '30 3 * * *' # daily, catches the site changing under us

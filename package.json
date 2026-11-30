@@ -18,9 +18,12 @@
     "test:ui-mode": "playwright test --ui",
     "test:ui": "playwright test --project=desktop-chrome --project=desktop-firefox --project=mobile-chrome --project=mobile-safari",
     "test:e2e": "playwright test --project=e2e",
-    "check:boundaries": "node scripts/check-boundaries.js"
+    "check:boundaries": "node scripts/check-boundaries.js",
+    "test:critical": "playwright test --grep @smoke --project=desktop-chrome --project=availability --project=e2e",
+    "test:a11y": "playwright test --grep @a11y --project=desktop-chrome"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
     "@playwright/test": "^1.49.0",
     "@types/node": "^22.0.0",
     "dotenv": "^16.4.5",

@@ -10,7 +10,7 @@ import { extractItineraryPaths, extractTitle, normalise } from '../../utils/api/
  * test asserts the two agree at each step, and that no backend call fails
  * while the UI runs.
  */
-test('guides the backend serves are the guides the UI shows, and the opened itinerary matches @e2e', async ({
+test('guides the backend serves are the guides the UI shows, and the opened itinerary matches @e2e @smoke', async ({
   request,
   page,
   guidesPage,
