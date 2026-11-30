@@ -11,9 +11,18 @@ on:
 # One job per agent so each layer reports (and fails) on its own.
 jobs:
   ui-agent:
-    name: ui-agent (browser journeys)
+    name: ui-agent (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false # one failing shard must not hide the others' results
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      PW_BLOB: '1' # write a blob report per shard, merged in ui-report
+      PW_WORKERS: '1' # shards x workers = total concurrency (4), each shard on its own IP
+      SHARD_INDEX: ${{ matrix.shard }}
+      BASE_URL: ${{ vars.BASE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,15 +30,35 @@ jobs:
       - run: npm install
       - run: npm run check:boundaries
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:ui
-        env: { BASE_URL: '${{ vars.BASE_URL }}' }
+      - run: npm run test:ui -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
+          name: blob-ui-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+
+  ui-report:
+    name: ui-agent (merged report)
+    needs: ui-agent
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-ui-*
+          path: all-blob-reports
+          merge-multiple: true
+      - name: Merge shard reports
+        run: npx playwright merge-reports --reporter=list,html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with:
           name: ui-agent-report
-          path: |
-            playwright-report/
-            test-results/
+          path: playwright-report/
           retention-days: 14
 
   api-agent:

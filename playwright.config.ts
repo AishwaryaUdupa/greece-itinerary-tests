@@ -6,17 +6,24 @@ dotenv.config();
 // Travel planner under test. Wanderlog's Greece trip planner by default.
 const BASE_URL = process.env.BASE_URL || 'https://wanderlog.com';
 const CI = !!process.env.CI;
+// Sharded CI runs write a blob report per shard; a later job merges them into one HTML/JUnit report.
+const BLOB = process.env.PW_BLOB === '1';
+// Workers per runner. Politeness budget = shards x workers, each shard on its own runner/IP.
+const WORKERS = Number(process.env.PW_WORKERS ?? 2);
 
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 2 : 0,
-  workers: CI ? 2 : undefined, // be polite to a third-party site
+  workers: CI ? WORKERS : undefined, // be polite to a third-party site
+  globalSetup: './global-setup.ts', // staggers shard start so runners do not hit the site at the same instant
   timeout: 45_000,
   expect: { timeout: 10_000 },
 
-  reporter: [
+  reporter: BLOB
+    ? [['blob'], ['list']]
+    : [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
