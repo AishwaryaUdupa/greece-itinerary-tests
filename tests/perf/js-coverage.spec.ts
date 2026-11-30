@@ -60,12 +60,12 @@ for (const p of pages) {
       .filter((c) => c.url && !c.url.startsWith('blob:') && !c.url.startsWith('chrome'))
       .map((c) => {
         const total = c.source?.length ?? 0;
-        const used = (c.functions ?? []).reduce(
-          (acc, f) => acc + f.ranges.filter((r) => r.count > 0).reduce((a, r) => a + (r.endOffset - r.startOffset), 0),
-          0,
-        );
-        // block ranges nest; clamp so "used" never exceeds the file
-        const usedClamped = Math.min(total, used);
+        // V8 reports nested ranges (an unused block inside a used function). Mark every
+        // character with the innermost range covering it: apply widest ranges first.
+        const marks = new Uint8Array(total);
+        const ranges = (c.functions ?? []).flatMap((f) => f.ranges).sort((x, y) => y.endOffset - y.startOffset - (x.endOffset - x.startOffset));
+        for (const r of ranges) marks.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(r.endOffset, total));
+        const usedClamped = marks.reduce((acc, v) => acc + v, 0);
         const t = transfer.get(c.url) ?? 0;
         const unused = total - usedClamped;
         const saved = total > 0 && t > 0 ? (unused / total) * t : 0;
