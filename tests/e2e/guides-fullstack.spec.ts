@@ -54,9 +54,9 @@ test('guides the backend serves are the guides the UI shows, and the opened itin
     const res = await request.get(target);
     expect(res.status()).toBeLessThan(400);
     const backendTitle = normalise(extractTitle(await res.text()));
-    const uiTitle = normalise(await page.title());
     expect(backendTitle.length).toBeGreaterThan(0);
-    expect(uiTitle).toBe(backendTitle);
+    // The app updates the title after hydration, so poll instead of reading it once.
+    await expect.poll(async () => normalise(await page.title()), { timeout: 15_000 }).toBe(backendTitle);
   });
 
   expect(serverErrors, `backend 5xx during UI journey: ${serverErrors.join(', ')}`).toEqual([]);

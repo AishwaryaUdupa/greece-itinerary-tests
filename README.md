@@ -48,6 +48,17 @@ Added because they guard what costs the most when it breaks, for the least upkee
 | `tests/ui/accessibility.spec.ts` | UI | axe scan per key page; critical violations fail, serious ones are annotated |
 | `tests/ui/runtime-health.spec.ts` | UI | Catches pages that "load" but throw script errors or hit 5xx on first-party calls |
 
+### Known findings on the site under test
+These are real defects the new tests surfaced. They are baselined (reported, not failing) so the suite
+only goes red on regressions; each baseline entry is documented in the test that holds it.
+
+- No `Strict-Transport-Security` or `X-Content-Type-Options` headers (`security.spec.ts`, `test.fail`).
+- Critical accessibility rules: `button-name` on all pages, `image-alt` on the guides list, `label` and
+  `aria-allowed-attr` on itinerary pages (`accessibility.spec.ts`).
+- Uncaught "You must be logged in" for anonymous visitors on itinerary pages, and a React hydration
+  mismatch (#418) in some browsers (`runtime-health.spec.ts`).
+- Itinerary views are intentionally `noindex`, so they are excluded from the indexability check.
+
 Pipeline shape: `npm run test:critical` (`@smoke`, Chrome only) gates every pull request via `pr-fast.yml`;
 the full cross-browser suite runs on main and nightly.
 
