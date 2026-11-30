@@ -11,6 +11,12 @@ import { test, expect } from '../../fixtures';
  * We also observe real traffic to check the backend contract the UI relies on.
  */
 
+/** Record a measurement as a report annotation and a CI log line, so passing runs prove the intercepts fired. */
+const note = (type: string, description: string) => {
+  test.info().annotations.push({ type, description });
+  console.log(`E2E-NOTE ${type}: ${description}`);
+};
+
 const firstPartyApi = (origin: string) => (url: URL) => url.origin === origin && url.pathname.startsWith('/api/');
 
 // Telemetry/analytics a traveller's ad-blocker or flaky network commonly drops.
@@ -38,7 +44,7 @@ test.describe('Backend failure injection', () => {
       await plannerPage.expectLoaded();
       const visibleText = (await page.locator('body').innerText()).trim();
       expect(visibleText.length, 'page is not a blank/error screen').toBeGreaterThan(200);
-      test.info().annotations.push({ type: 'api-calls-intercepted', description: String(intercepted) });
+      note('api-calls-intercepted', String(intercepted));
     });
   }
 
@@ -53,7 +59,7 @@ test.describe('Backend failure injection', () => {
     const started = Date.now();
     await plannerPage.goto();
     await plannerPage.expectLoaded();
-    test.info().annotations.push({ type: 'ready-with-slow-api-ms', description: String(Date.now() - started) });
+    note('ready-with-slow-api-ms', String(Date.now() - started));
   });
 });
 
@@ -70,7 +76,7 @@ test.describe('Third-party and asset degradation', () => {
     await guidesPage.openFirstItinerary();
     await expect(page).toHaveURL(/\/view\//);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    test.info().annotations.push({ type: 'third-party-requests-blocked', description: String(blocked) });
+    note('third-party-requests-blocked', String(blocked));
   });
 
   test('planner is usable with no images (data-saver / slow network) and does not overflow @e2e', async ({ page, plannerPage }) => {
@@ -87,7 +93,7 @@ test.describe('Third-party and asset degradation', () => {
     await plannerPage.expectLoaded();
     const overflows = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     expect(overflows, 'horizontal overflow without images').toBe(false);
-    test.info().annotations.push({ type: 'images-blocked', description: String(skipped) });
+    note('images-blocked', String(skipped));
   });
 });
 
@@ -121,7 +127,7 @@ test.describe('Observed backend contract', () => {
     await page.waitForTimeout(2000);
     await Promise.all(pending);
 
-    test.info().annotations.push({ type: 'api-calls-observed', description: `${calls.length}: ${calls.map((c) => `${c.status} ${c.url}`).slice(0, 8).join(' | ')}` });
+    note('api-calls-observed', `${calls.length}: ${calls.map((c) => `${c.status} ${c.url}`).slice(0, 8).join(' | ')}`);
     expect(calls.filter((c) => c.status >= 500).map((c) => `${c.status} ${c.url}`), 'API 5xx responses').toEqual([]);
     expect(calls.filter((c) => !c.json).map((c) => c.url), 'API responses claiming JSON that do not parse').toEqual([]);
   });

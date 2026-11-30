@@ -19,6 +19,7 @@ const nav = [['ttfbMs', 'TTFB ms'], ['domContentLoadedMs', 'DCL ms'], ['loadMs',
 if (groups.load) table('Cold page loads (median of 3)', nav, groups.load);
 if (groups['slow-4g']) table('Slow 4G + 4x CPU throttle (mobile)', nav, groups['slow-4g']);
 if (groups.breakdown) table('Weight breakdown (transferred vs decoded)', [['requests', 'Requests'], ['transferMB', 'Transfer MB'], ['decodedMB', 'Decoded MB'], ['thirdPartyTransferMB', '3rd-party MB'], ['imagesTransferMB', 'Images MB'], ['scriptsTransferMB', 'Scripts MB']], groups.breakdown);
+if (groups.experiment) table('Experiment: Slow 4G planner, with and without promo media', [...nav, ['mediaRequestsBlocked', 'Media blocked']], groups.experiment);
 if (groups.weight) table('Page weight', [['requests', 'Requests'], ['decodedMB', 'Decoded MB']], groups.weight);
 if (groups.interaction) table('Interaction', [['feedbackMs', 'Feedback ms']], groups.interaction);
 if (groups.http) table('Server response (5 requests)', [['medianMs', 'Median ms'], ['maxMs', 'Max ms'], ['encoding', 'Encoding']], groups.http);
