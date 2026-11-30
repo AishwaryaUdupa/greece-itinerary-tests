@@ -51,15 +51,21 @@ test.describe('Backend failure injection', () => {
   test('planner still loads when every API response is 3 seconds late @e2e', async ({ page, plannerPage, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await page.route(firstPartyApi(origin), async (route) => {
-      const response = await route.fetch();
-      await new Promise((r) => setTimeout(r, 3000));
-      await route.fulfill({ response });
+      try {
+        const response = await route.fetch();
+        await new Promise((r) => setTimeout(r, 3000));
+        await route.fulfill({ response });
+      } catch {
+        /* the page or test finished while this response was still being delayed */
+      }
     });
 
     const started = Date.now();
     await plannerPage.goto();
     await plannerPage.expectLoaded();
     note('ready-with-slow-api-ms', String(Date.now() - started));
+    // Let any still-delayed responses finish quietly instead of erroring after the test ends.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 });
 
