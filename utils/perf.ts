@@ -105,3 +105,46 @@ export function record(testInfo: TestInfo, scenario: string, metrics: Record<str
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, JSON.stringify(row) + '\n');
 }
+
+/**
+ * Third parties a first view does not need: payments (only needed at checkout), session
+ * replay/logging, analytics and ad pixels. Used by the what-if experiments to measure what
+ * deferring them would save. It never edits the site; it only stops these requests.
+ */
+export const deferrableThirdParties =
+  /js\.stripe\.com|lr-ingest\.io|logrocket|googletagmanager|google-analytics|doubleclick|facebook\.net|connect\.facebook|clarity\.ms|hotjar|bugsnag|segment\.(io|com)|mixpanel|amplitude/i;
+
+/** Tracks requests, transferred bytes (what travellers download) and decoded bytes (what the browser parses). */
+export function trackWeight(page: Page) {
+  let requests = 0;
+  const rows: Promise<{ type: string; transfer: number; decoded: number }>[] = [];
+  page.on('request', () => requests++);
+  page.on('response', (res) => {
+    rows.push(
+      (async () => {
+        try {
+          const decoded = (await res.body()).length;
+          await res.finished();
+          const s = await res.request().sizes();
+          return { type: res.request().resourceType(), transfer: s.responseBodySize + s.responseHeadersSize, decoded };
+        } catch {
+          return { type: '', transfer: 0, decoded: 0 };
+        }
+      })(),
+    );
+  });
+  const mb = (b: number) => Math.round((b / 1048576) * 100) / 100;
+  return {
+    async finish() {
+      const all = await Promise.all(rows);
+      const sum = (f: (r: (typeof all)[number]) => boolean, k: 'transfer' | 'decoded') => all.filter(f).reduce((a, r) => a + r[k], 0);
+      return {
+        requests,
+        transferMB: mb(sum(() => true, 'transfer')),
+        decodedMB: mb(sum(() => true, 'decoded')),
+        jsTransferMB: mb(sum((r) => r.type === 'script', 'transfer')),
+        jsDecodedMB: mb(sum((r) => r.type === 'script', 'decoded')),
+      };
+    },
+  };
+}

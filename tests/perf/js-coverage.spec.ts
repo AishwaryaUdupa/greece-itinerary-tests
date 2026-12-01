@@ -1,24 +1,29 @@
 import { test } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
 import { record } from '../../utils/perf';
+import { deadFunctions, intervalBytes, unusedIntervals } from '../../utils/coverage';
 import { routes } from '../../utils/routes';
 
 /**
- * Can the JavaScript be made smaller? Decoded size is what the browser parses
- * after decompression; it is NOT what travellers download (that is the transferred
- * size). But code that is shipped and never run is the main thing a site can cut:
- * it shrinks the download AND the parse/execute cost. Chrome's JS coverage tells us
- * how much of each script ran during a normal page load.
+ * Can the JavaScript be made smaller? Decoded size is what the browser parses after
+ * decompression; it is NOT what travellers download (that is the transferred size).
+ * But code that is shipped and never run is the main thing a site can cut: it shrinks
+ * the download AND the parse/execute cost.
  *
- * Measures only (no assertions). "Unused at load" is an upper bound for what
+ * Measures only (no assertions). Writes test-results/unused-code-<page>.json: per script,
+ * the unused share, the estimated download saving, and the biggest never-called functions,
+ * i.e. a worklist for whoever owns the bundle. "Unused at load" is an upper bound for what
  * code-splitting could defer: some of it runs later, on interaction.
  */
 const pages = [
-  { name: 'Greece trip planner', path: routes.planner },
-  { name: 'Greece guides list', path: routes.guides },
-  { name: '7-day Greece itinerary', path: routes.sevenDayItinerary },
+  { name: 'Greece trip planner', path: routes.planner, slug: 'planner' },
+  { name: 'Greece guides list', path: routes.guides, slug: 'guides' },
+  { name: '7-day Greece itinerary', path: routes.sevenDayItinerary, slug: 'itinerary' },
 ];
 const kb = (b: number) => Math.round(b / 1024);
 const mb = (b: number) => Math.round((b / 1048576) * 100) / 100;
+const siteOwned = (host: string) => /wanderlog|itin-/.test(host);
 
 test.setTimeout(120_000);
 
@@ -28,7 +33,7 @@ for (const p of pages) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
     const page = await context.newPage();
 
-    // transferred bytes per script URL, to convert "unused decoded bytes" into download savings
+    // transferred bytes per script URL, to turn "unused decoded bytes" into download savings
     const transfer = new Map<string, number>();
     const pending: Promise<void>[] = [];
     page.on('response', (res) => {
@@ -54,41 +59,58 @@ for (const p of pages) {
     await context.close();
 
     let totalBytes = 0;
-    let usedBytes = 0;
-    let estSavedTransfer = 0;
+    let unusedBytes = 0;
+    let estSaved = 0;
+    let thirdPartySaved = 0;
     const scripts = coverage
       .filter((c) => c.url && !c.url.startsWith('blob:') && !c.url.startsWith('chrome'))
       .map((c) => {
-        const total = c.source?.length ?? 0;
-        // V8 reports nested ranges (an unused block inside a used function). Mark every
-        // character with the innermost range covering it: apply widest ranges first.
-        const marks = new Uint8Array(total);
-        const ranges = (c.functions ?? []).flatMap((f) => f.ranges).sort((x, y) => y.endOffset - y.startOffset - (x.endOffset - x.startOffset));
-        for (const r of ranges) marks.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(r.endOffset, total));
-        const usedClamped = marks.reduce((acc, v) => acc + v, 0);
+        const source = c.source ?? '';
+        const total = source.length;
+        const functions = c.functions ?? [];
+        const intervals = unusedIntervals(total, functions);
+        const unused = intervalBytes(intervals);
         const t = transfer.get(c.url) ?? 0;
-        const unused = total - usedClamped;
         const saved = total > 0 && t > 0 ? (unused / total) * t : 0;
+        const host = new URL(c.url).hostname;
         totalBytes += total;
-        usedBytes += usedClamped;
-        estSavedTransfer += saved;
-        return { url: c.url, decodedKb: kb(total), unusedKb: kb(unused), unusedPct: total ? Math.round((unused / total) * 100) : 0, transferKb: kb(t), estSavedTransferKb: kb(saved) };
-      });
+        unusedBytes += unused;
+        estSaved += saved;
+        if (!siteOwned(host)) thirdPartySaved += saved;
+        return {
+          url: c.url,
+          owner: siteOwned(host) ? 'site' : 'third-party',
+          decodedKb: kb(total),
+          unusedKb: kb(unused),
+          unusedPct: total ? Math.round((unused / total) * 100) : 0,
+          transferKb: kb(t),
+          estSavedTransferKb: kb(saved),
+          unusedRegions: intervals.length,
+          neverCalledFunctions: deadFunctions(source, functions, 5),
+        };
+      })
+      .sort((a, b) => b.unusedKb - a.unusedKb);
 
+    fs.mkdirSync('test-results', { recursive: true });
+    fs.writeFileSync(
+      path.join('test-results', `unused-code-${p.slug}.json`),
+      JSON.stringify({ page: p.name, totalDecodedMB: mb(totalBytes), unusedMB: mb(unusedBytes), estDownloadSavedMB: mb(estSaved), scripts: scripts.slice(0, 25) }, null, 2),
+    );
     console.log(
       `COVERAGE ${JSON.stringify({
         scenario: p.name,
         scripts: scripts.length,
-        top8ByUnused: scripts.sort((a, b) => b.unusedKb - a.unusedKb).slice(0, 8).map((s) => ({ ...s, url: s.url.slice(0, 100) })),
+        top8ByUnused: scripts.slice(0, 8).map((s) => ({ ...s, url: s.url.slice(0, 100), neverCalledFunctions: s.neverCalledFunctions.length })),
+        topDeadFunctions: scripts.slice(0, 3).flatMap((s) => s.neverCalledFunctions.slice(0, 2).map((f) => ({ script: s.url.slice(-50), ...f }))),
       })}`,
     );
 
-    const unusedBytes = totalBytes - usedBytes;
     record(testInfo, `coverage: ${p.name}`, {
       jsDecodedMB: mb(totalBytes),
       jsUnusedMB: mb(unusedBytes),
       unusedPct: totalBytes ? Math.round((unusedBytes / totalBytes) * 100) : 0,
-      estTransferSavedMB: mb(estSavedTransfer),
+      estTransferSavedMB: mb(estSaved),
+      thirdPartyShareOfSavingsPct: estSaved ? Math.round((thirdPartySaved / estSaved) * 100) : 0,
     });
   });
 }
