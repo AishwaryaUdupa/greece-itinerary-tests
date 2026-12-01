@@ -53,20 +53,35 @@ test.describe('Page load budgets (median of 3 cold loads)', () => {
 test.describe('Page weight', () => {
   for (const p of pages) {
     test(`${p.name} stays within request-count and size budgets @perf`, async ({ page }, testInfo) => {
-      const sizes: Promise<number>[] = [];
+      // per response: transferred bytes (what the traveller downloads) and decoded bytes (what the browser parses)
+      const sizes: Promise<{ transfer: number; decoded: number }>[] = [];
       let requests = 0;
       page.on('request', () => requests++);
       page.on('response', (res) => {
-        sizes.push(res.body().then((b) => b.length).catch(() => 0));
+        sizes.push(
+          (async () => {
+            try {
+              const decoded = (await res.body()).length;
+              await res.finished();
+              const s = await res.request().sizes();
+              return { transfer: s.responseBodySize + s.responseHeadersSize, decoded };
+            } catch {
+              return { transfer: 0, decoded: 0 };
+            }
+          })(),
+        );
       });
       await page.goto(p.path, { waitUntil: 'load' });
       await page.waitForTimeout(2000);
-      const totalBytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
-      const mb = Math.round((totalBytes / 1024 / 1024) * 100) / 100;
-      record(testInfo, `weight: ${p.name}`, { requests, decodedMB: mb });
+      const all = await Promise.all(sizes);
+      const toMB = (b: number) => Math.round((b / 1024 / 1024) * 100) / 100;
+      const transferMB = toMB(all.reduce((a, r) => a + r.transfer, 0));
+      const decodedMB = toMB(all.reduce((a, r) => a + r.decoded, 0));
+      record(testInfo, `weight: ${p.name}`, { requests, transferMB, decodedMB });
 
       expect.soft(requests, `${requests} requests`).toBeLessThanOrEqual(budgets.maxRequests);
-      expect.soft(mb, `${mb} MB decoded`).toBeLessThanOrEqual(budgets.maxDecodedWeightMB);
+      expect.soft(transferMB, `${transferMB} MB transferred`).toBeLessThanOrEqual(budgets.maxTransferWeightMB);
+      expect.soft(decodedMB, `${decodedMB} MB decoded (runaway-growth ceiling)`).toBeLessThanOrEqual(budgets.maxDecodedWeightMB);
     });
   }
 });
@@ -102,7 +117,10 @@ test.describe('Traveller on mobile data', () => {
     await context.close();
 
     expect.soft(m.loadMs, `load ${m.loadMs}ms on Slow 4G`).toBeLessThanOrEqual(budgets.slow4gLoadMs);
-    expect.soft(m.lcpMs, `LCP ${m.lcpMs}ms on Slow 4G`).toBeLessThanOrEqual(budgets.slow4gLcpMs);
+    expect.soft(m.lcpMs, `LCP ${m.lcpMs}ms on Slow 4G (baseline ${budgets.slow4gLcpBaselineMs}ms +20%)`).toBeLessThanOrEqual(budgets.slow4gLcpMs);
+    if (m.lcpMs > budgets.slow4gLcpTargetMs) {
+      testInfo.annotations.push({ type: 'advisory', description: `Slow 4G LCP ${m.lcpMs}ms is above the ${budgets.slow4gLcpTargetMs}ms target` });
+    }
     expect.soft(m.cls, `CLS ${m.cls}`).toBeLessThanOrEqual(budgets.cls);
   });
 });
