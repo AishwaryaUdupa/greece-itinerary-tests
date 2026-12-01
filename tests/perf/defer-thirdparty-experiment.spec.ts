@@ -55,7 +55,7 @@ async function run(browser: import('@playwright/test').Browser, path: string, op
   await page.goto(path, { waitUntil: 'load', timeout: 120_000 });
   const nav = await readNavMetrics(page);
   const w = await weight.finish();
-  const headingVisible = await page.locator('h1').first().isVisible().catch(() => false);
+  const headingVisible = await page.getByRole('heading').first().isVisible().catch(() => false);
   await context.close();
   return { ...w, lcpMs: nav.lcpMs, loadMs: nav.loadMs, requestsBlocked: blocked, scriptErrors: scriptErrors.length, headingVisible: headingVisible ? 'yes' : 'NO' };
 }
