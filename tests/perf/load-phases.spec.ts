@@ -59,3 +59,27 @@ for (const p of otherPages) {
     });
   }
 }
+
+/**
+ * UPPER BOUND for "make the LCP image win the bandwidth race": the other images are held back (aborted
+ * here, which is what a lazy-load would do until after the first render), so only the LCP image and the
+ * page's own code compete for the pipe. A pre-pass finds which image is the LCP element.
+ */
+const lcpFirst = (lcpUrl: string) => (url: string, type: string) => type === 'image' && url !== lcpUrl;
+const lcpFirstVariants = [
+  { name: 'LCP image first (other images held back)', build: (u: string): Omit<PhaseOptions, 'slow4g'> => ({ blockWhen: lcpFirst(u) }) },
+  {
+    name: 'LCP image first + video lazy + third parties mocked',
+    build: (u: string): Omit<PhaseOptions, 'slow4g'> => ({ blockWhen: (url, type) => type === 'media' || lcpFirst(u)(url, type), prepare: mocked }),
+  },
+];
+for (const v of lcpFirstVariants) {
+  test(`phases: Greece trip planner, Slow 4G, ${v.name} @perf`, async ({ browser, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'uses the Chrome DevTools Protocol');
+    const probe = await measurePhases(browser, routes.planner, { slow4g: true });
+    const lcpUrl = String(probe.lcpUrl);
+    const runs: Record<string, number | string>[] = [];
+    for (let i = 0; i < 3; i++) runs.push(await measurePhases(browser, routes.planner, { ...v.build(lcpUrl), slow4g: true }));
+    record(testInfo, `phases: Greece trip planner, ${v.name}`, { ...medianOf(runs), lcpUrl: lcpUrl.slice(0, 90) });
+  });
+}

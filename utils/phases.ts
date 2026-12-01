@@ -158,6 +158,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     deferrableMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => deferrableThirdParties.test(r.url)))),
     otherDomainMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
     topHostsBeforeLcp: topHosts,
+    lcpUrl: ph.lcpUrl,
     lcpImageKB: lcpReq ? Math.round(lcpReq.bytes / 1024) : 0,
     lcpImageStartMs: lcpReq ? ms(rel(lcpReq.start)) : 0,
     lcpImageDoneMs: lcpReq ? ms(rel(lcpReq.end)) : 0,
