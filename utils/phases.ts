@@ -1,0 +1,166 @@
+import type { Browser, Page } from '@playwright/test';
+
+/**
+ * Where does a cold load spend its time? Measures the phases of one page load so we can say
+ * "the network is the bottleneck" or "the CPU is" from data instead of guessing.
+ *
+ * Network side comes from the Chrome DevTools Protocol (request start/end and compressed bytes, which
+ * the in-page Resource Timing API hides for cross-origin requests). Browser side comes from paint,
+ * largest-contentful-paint and long-task observers plus Chrome's own main-thread counters.
+ * Owned by the perf agent. Measures only; asserts nothing.
+ */
+export type PhaseOptions = {
+  slow4g: boolean;
+  blockWhen?: (url: string, resourceType: string) => boolean;
+  prepare?: (page: Page) => Promise<void>;
+};
+
+type Req = { url: string; type: string; start: number; firstByte: number; end: number; bytes: number; initiatorUrl: string };
+
+const mb = (b: number) => Math.round((b / 1048576) * 100) / 100;
+const ms = (v: number) => Math.round(v);
+const registrable = (host: string) => host.split('.').slice(-2).join('.');
+
+export async function measurePhases(browser: Browser, pagePath: string, opts: PhaseOptions): Promise<Record<string, number | string>> {
+  const context = await browser.newContext(
+    opts.slow4g
+      ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: 'en-US' }
+      : { viewport: { width: 1280, height: 720 }, locale: 'en-US' },
+  );
+  const page = await context.newPage();
+  await opts.prepare?.(page);
+  let blocked = 0;
+  if (opts.blockWhen) {
+    await page.route('**/*', (route) => {
+      const r = route.request();
+      if (opts.blockWhen!(r.url(), r.resourceType())) {
+        blocked++;
+        return route.abort('blockedbyclient');
+      }
+      return route.continue();
+    });
+  }
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Performance.enable');
+  if (opts.slow4g) {
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  }
+
+  const reqs = new Map<string, Req>();
+  let t0 = -1;
+  cdp.on('Network.requestWillBeSent', (e: any) => {
+    if (t0 < 0 && e.type === 'Document') t0 = e.timestamp;
+    const initiator = e.initiator ?? {};
+    const initiatorUrl = initiator.url ?? initiator.stack?.callFrames?.[0]?.url ?? '';
+    reqs.set(e.requestId, { url: e.request.url, type: e.type ?? '', start: e.timestamp, firstByte: 0, end: 0, bytes: 0, initiatorUrl });
+  });
+  cdp.on('Network.responseReceived', (e: any) => {
+    const r = reqs.get(e.requestId);
+    if (r) r.firstByte = e.timestamp;
+  });
+  cdp.on('Network.loadingFinished', (e: any) => {
+    const r = reqs.get(e.requestId);
+    if (r) {
+      r.end = e.timestamp;
+      r.bytes = e.encodedDataLength ?? 0;
+    }
+  });
+
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__ph = { fcp: 0, lcp: 0, lcpEl: '', tasks: [] as [number, number][] };
+    try {
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) if (e.name === 'first-contentful-paint') w.__ph.fcp = e.startTime;
+      }).observe({ type: 'paint', buffered: true });
+      new PerformanceObserver((l) => {
+        const e = l.getEntries().at(-1) as any;
+        if (e) {
+          w.__ph.lcp = e.renderTime || e.loadTime || e.startTime;
+          w.__ph.lcpEl = (e.element?.tagName ?? '').toLowerCase();
+        }
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) w.__ph.tasks.push([e.startTime, e.duration]);
+      }).observe({ type: 'longtask', buffered: true });
+    } catch {
+      /* entry type not supported */
+    }
+  });
+
+  await page.goto(pagePath, { waitUntil: 'load', timeout: 120_000 });
+  await page.waitForTimeout(3000); // late LCP candidates and the API calls that follow the first render
+  const ph = await page.evaluate(() => {
+    const w = window as any;
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+    return { ...w.__ph, ttfb: nav.responseStart, load: nav.loadEventEnd, dcl: nav.domContentLoadedEventEnd, host: location.hostname };
+  });
+  const counters = Object.fromEntries(((await cdp.send('Performance.getMetrics')) as any).metrics.map((m: any) => [m.name, m.value]));
+  await context.close();
+
+  // ---- derive phases (all milliseconds from navigation start) ----
+  const rel = (t: number) => (t > 0 && t0 > 0 ? (t - t0) * 1000 : 0);
+  const done = [...reqs.values()].filter((r) => r.end > 0);
+  const firstParty = (url: string) => {
+    try {
+      return registrable(new URL(url).hostname) === registrable(ph.host);
+    } catch {
+      return true;
+    }
+  };
+  const beforeLcp = done.filter((r) => rel(r.end) <= ph.lcp);
+  const sumBytes = (rows: Req[]) => rows.reduce((a, r) => a + r.bytes, 0);
+
+  const scripts = done.filter((r) => r.type === 'Script');
+  const mainBundle = [...scripts].sort((a, b) => b.bytes - a.bytes)[0];
+  const apis = done.filter((r) => (r.type === 'Fetch' || r.type === 'XHR') && firstParty(r.url) && /\/api\//.test(r.url));
+  const apisBeforeLcp = apis.filter((r) => rel(r.start) <= ph.lcp);
+  const lastApiEnd = apisBeforeLcp.length ? Math.max(...apisBeforeLcp.map((r) => rel(r.end))) : 0;
+
+  // How many hops deep is the longest script chain that started before LCP? (a script loaded by a script, and so on)
+  const byUrl = new Map(done.map((r) => [r.url, r]));
+  const depth = (r: Req, seen = new Set<string>()): number => {
+    const parent = r.initiatorUrl ? byUrl.get(r.initiatorUrl) : undefined;
+    if (!parent || parent === r || seen.has(r.url)) return 0;
+    seen.add(r.url);
+    return 1 + depth(parent, seen);
+  };
+  const chainDepth = Math.max(0, ...scripts.filter((r) => rel(r.start) <= ph.lcp).map((r) => depth(r)));
+
+  const tasks = (ph.tasks as [number, number][]).filter(([start]) => start >= ph.fcp);
+  const tbt = tasks.reduce((a, [, d]) => a + Math.max(0, d - 50), 0);
+  const waitedAfterBundle = mainBundle ? Math.max(0, ph.lcp - rel(mainBundle.end)) : 0;
+
+  return {
+    ttfbMs: ms(ph.ttfb),
+    fcpMs: ms(ph.fcp),
+    lcpMs: ms(ph.lcp),
+    lcpElement: ph.lcpEl || 'unknown',
+    loadMs: ms(ph.load),
+    // network: what competed for the pipe before the first meaningful render
+    mbBeforeLcp: mb(sumBytes(beforeLcp)),
+    scriptMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => r.type === 'Script'))),
+    thirdPartyMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
+    mediaMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => r.type === 'Media'))),
+    mbAfterLcp: mb(sumBytes(done) - sumBytes(beforeLcp)),
+    requestsBeforeLcp: beforeLcp.length,
+    // critical path
+    mainBundleKB: mainBundle ? Math.round(mainBundle.bytes / 1024) : 0,
+    mainBundleDoneMs: mainBundle ? ms(rel(mainBundle.end)) : 0,
+    msFromMainBundleToLcp: ms(waitedAfterBundle),
+    scriptChainDepth: chainDepth,
+    apiCalls: apis.length,
+    apiCallsBeforeLcp: apisBeforeLcp.length,
+    lastApiBeforeLcpMs: ms(lastApiEnd),
+    // browser: main-thread cost, with the 4x CPU throttle applied when slow4g
+    scriptMs: ms((counters.ScriptDuration ?? 0) * 1000),
+    layoutAndStyleMs: ms(((counters.LayoutDuration ?? 0) + (counters.RecalcStyleDuration ?? 0)) * 1000),
+    mainThreadBusyMs: ms((counters.TaskDuration ?? 0) * 1000),
+    longTasks: tasks.length,
+    blockingMs: ms(tbt),
+    requestsBlocked: blocked,
+  };
+}

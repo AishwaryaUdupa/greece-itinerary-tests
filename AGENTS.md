@@ -7,7 +7,7 @@ scenarios, is shared. Charters live in `.claude/agents/`.
 | --- | --- | --- | --- | --- |
 | `ui-test-agent` | `pages/`, `fixtures/` | `tests/ui/` | `ui-agent` | `npm run test:ui` |
 | `api-test-agent` | `utils/api/` | `tests/api/` | `api-agent` | `npm run test:api` |
-| `perf-test-agent` | `utils/perf.ts`, `scripts/perf-summary.js` | `tests/perf/` | `performance` | `npm run test:perf` |
+| `perf-test-agent` | `utils/perf.ts`, `utils/phases.ts`, `scripts/perf-summary.js` | `tests/perf/` | `performance` | `npm run test:perf` |
 | shared (UI + API) | `utils/routes.ts` | `tests/e2e/` | `fullstack` | `npm run test:e2e` |
 | `api-test-agent` (shared mock layer) | `mock/` | `tests/api/mock-layer.spec.ts` | `api-agent` | `npm run test:api` |
 
