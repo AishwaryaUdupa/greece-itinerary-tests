@@ -1,4 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
+import { deferrableThirdParties } from './perf';
 
 /**
  * Where does a cold load spend its time? Measures the phases of one page load so we can say
@@ -37,7 +38,8 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
         blocked++;
         return route.abort('blockedbyclient');
       }
-      return route.continue();
+      // fallback (not continue) so an earlier handler, such as the mock server's, still gets the request
+      return route.fallback();
     });
   }
 
@@ -71,7 +73,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
 
   await page.addInitScript(() => {
     const w = window as any;
-    w.__ph = { fcp: 0, lcp: 0, lcpEl: '', tasks: [] as [number, number][] };
+    w.__ph = { fcp: 0, lcp: 0, lcpEl: '', lcpUrl: '', tasks: [] as [number, number][] };
     try {
       new PerformanceObserver((l) => {
         for (const e of l.getEntries()) if (e.name === 'first-contentful-paint') w.__ph.fcp = e.startTime;
@@ -81,6 +83,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
         if (e) {
           w.__ph.lcp = e.renderTime || e.loadTime || e.startTime;
           w.__ph.lcpEl = (e.element?.tagName ?? '').toLowerCase();
+          w.__ph.lcpUrl = e.url ?? '';
         }
       }).observe({ type: 'largest-contentful-paint', buffered: true });
       new PerformanceObserver((l) => {
@@ -132,6 +135,13 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
 
   const tasks = (ph.tasks as [number, number][]).filter(([start]) => start >= ph.fcp);
   const tbt = tasks.reduce((a, [, d]) => a + Math.max(0, d - 50), 0);
+  const lcpReq = ph.lcpUrl ? done.find((r) => r.url === ph.lcpUrl) : undefined;
+  const hostMb = new Map<string, number>();
+  for (const r of beforeLcp) {
+    const h = (() => { try { return new URL(r.url).hostname; } catch { return 'other'; } })();
+    hostMb.set(h, (hostMb.get(h) ?? 0) + r.bytes);
+  }
+  const topHosts = [...hostMb.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, b]) => `${h} ${mb(b)}MB`).join(' | ');
   const waitedAfterBundle = mainBundle ? Math.max(0, ph.lcp - rel(mainBundle.end)) : 0;
 
   return {
@@ -143,7 +153,14 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     // network: what competed for the pipe before the first meaningful render
     mbBeforeLcp: mb(sumBytes(beforeLcp)),
     scriptMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => r.type === 'Script'))),
-    thirdPartyMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
+    imageMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => r.type === 'Image'))),
+    // telemetry/payments/analytics only (the list the what-if experiments defer), not every other domain
+    deferrableMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => deferrableThirdParties.test(r.url)))),
+    otherDomainMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
+    topHostsBeforeLcp: topHosts,
+    lcpImageKB: lcpReq ? Math.round(lcpReq.bytes / 1024) : 0,
+    lcpImageStartMs: lcpReq ? ms(rel(lcpReq.start)) : 0,
+    lcpImageDoneMs: lcpReq ? ms(rel(lcpReq.end)) : 0,
     mediaMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => r.type === 'Media'))),
     mbAfterLcp: mb(sumBytes(done) - sumBytes(beforeLcp)),
     requestsBeforeLcp: beforeLcp.length,
