@@ -1,4 +1,4 @@
-import { Page, TestInfo } from '@playwright/test';
+import { Browser, Page, TestInfo } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 
@@ -147,4 +147,58 @@ export function trackWeight(page: Page) {
       };
     },
   };
+}
+
+const IGNORED_PAGE_ERRORS = [/ResizeObserver loop/i, /Script error\.?$/i, /Non-Error promise rejection/i, /bugsnag|access control checks/i];
+
+export type MeasureOptions = {
+  slow4g: boolean;
+  /** abort matching requests (simulates not loading them) */
+  blockWhen?: (url: string, resourceType: string) => boolean;
+  /** runs before navigation; may return a function that adds extra columns to the result (for example mock-server stats) */
+  prepare?: (page: Page) => Promise<(() => Record<string, number | string>) | void>;
+};
+
+/**
+ * One cold page load, measured the same way every time: weight (transferred and decoded), vitals,
+ * script errors and whether the page still shows a heading. Shared by every what-if experiment so
+ * they compare like with like.
+ */
+export async function measurePage(browser: Browser, pagePath: string, opts: MeasureOptions): Promise<Record<string, number | string>> {
+  const context = await browser.newContext(
+    opts.slow4g
+      ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: 'en-US' }
+      : { viewport: { width: 1280, height: 720 }, locale: 'en-US' },
+  );
+  const page = await context.newPage();
+  const extras = (await opts.prepare?.(page)) ?? (() => ({}));
+  let blocked = 0;
+  if (opts.blockWhen) {
+    await page.route('**/*', (route) => {
+      const req = route.request();
+      if (opts.blockWhen!(req.url(), req.resourceType())) {
+        blocked++;
+        return route.abort('blockedbyclient');
+      }
+      return route.continue();
+    });
+  }
+  if (opts.slow4g) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  }
+  const scriptErrors: string[] = [];
+  page.on('pageerror', (e) => {
+    if (!IGNORED_PAGE_ERRORS.some((re) => re.test(e.message))) scriptErrors.push(e.message.split('\n')[0]);
+  });
+  await installVitalsObservers(page);
+  const weight = trackWeight(page);
+  await page.goto(pagePath, { waitUntil: 'load', timeout: 120_000 });
+  const nav = await readNavMetrics(page);
+  const w = await weight.finish();
+  const headingVisible = await page.getByRole('heading').first().isVisible().catch(() => false);
+  await context.close();
+  return { ...w, lcpMs: nav.lcpMs, loadMs: nav.loadMs, requestsBlocked: blocked, scriptErrors: scriptErrors.length, headingVisible: headingVisible ? 'yes' : 'NO', ...extras() };
 }

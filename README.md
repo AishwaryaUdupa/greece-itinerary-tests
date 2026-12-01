@@ -62,6 +62,11 @@ only goes red on regressions; each baseline entry is documented in the test that
 Pipeline shape: `npm run test:critical` (`@smoke`, Chrome only) gates every pull request via `pr-fast.yml`;
 the full cross-browser suite runs on main and nightly.
 
+## Mock layer
+`mock/` serves tiny working stubs for non-essential third parties (payments, session replay, analytics) from a local
+singleton server, so full-stack tests and experiments can run the real site without the real third parties.
+Use the `mockLayer` fixture (`tests/e2e/mock-routing.spec.ts`). See `AGENTS.md` for the class responsibilities.
+
 ## Performance tests
 11 tests under `tests/perf` (cold-load medians, web vitals, page weight, Slow 4G + 4x CPU throttle,
 interaction feedback, server latency and compression). Budgets are in `utils/perf.ts` and overridable
