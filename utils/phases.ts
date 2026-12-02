@@ -142,6 +142,17 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     hostMb.set(h, (hostMb.get(h) ?? 0) + r.bytes);
   }
   const topHosts = [...hostMb.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, b]) => `${h} ${mb(b)}MB`).join(' | ');
+  const label = (r: Req) => {
+    try {
+      const u = new URL(r.url);
+      return `${r.type} ${u.hostname}${u.pathname.slice(-40)} ${Math.round(r.bytes / 1024)}KB`;
+    } catch {
+      return `${r.type} ${r.url.slice(0, 40)}`;
+    }
+  };
+  const afterLcp = done.filter((r) => rel(r.end) > ph.lcp).sort((a, b) => b.bytes - a.bytes);
+  const topAfterLcp = afterLcp.slice(0, 8).map(label).join(' | ');
+  const topBeforeLcp = [...beforeLcp].sort((a, b) => b.bytes - a.bytes).slice(0, 8).map(label).join(' | ');
   const waitedAfterBundle = mainBundle ? Math.max(0, ph.lcp - rel(mainBundle.end)) : 0;
 
   return {
@@ -158,6 +169,8 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     deferrableMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => deferrableThirdParties.test(r.url)))),
     otherDomainMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
     topHostsBeforeLcp: topHosts,
+    topBeforeLcp,
+    topAfterLcp,
     lcpUrl: ph.lcpUrl,
     lcpImageKB: lcpReq ? Math.round(lcpReq.bytes / 1024) : 0,
     lcpImageStartMs: lcpReq ? ms(rel(lcpReq.start)) : 0,

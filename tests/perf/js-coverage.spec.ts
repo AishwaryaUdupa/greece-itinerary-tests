@@ -105,6 +105,24 @@ for (const p of pages) {
       })}`,
     );
 
+    // One log line per script so the full list can be read straight from the CI log.
+    for (const s of scripts.slice(0, 20)) {
+      console.log(
+        `COVSCRIPT ${JSON.stringify({
+          page: p.name,
+          url: s.url.replace(/^https?:\/\//, '').slice(0, 110),
+          owner: s.owner,
+          decodedKb: s.decodedKb,
+          unusedKb: s.unusedKb,
+          unusedPct: s.unusedPct,
+          transferKb: s.transferKb,
+          estSavedKb: s.estSavedTransferKb,
+          regions: s.unusedRegions,
+          biggestNeverCalled: s.neverCalledFunctions.slice(0, 2).map((f) => `${f.name} ${kb(f.bytes)}KB: ${f.preview.slice(0, 60)}`),
+        })}`,
+      );
+    }
+
     record(testInfo, `coverage: ${p.name}`, {
       jsDecodedMB: mb(totalBytes),
       jsUnusedMB: mb(unusedBytes),
