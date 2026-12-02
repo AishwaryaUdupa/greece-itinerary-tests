@@ -98,7 +98,7 @@ export function medianMetrics(runs: NavMetrics[]): NavMetrics {
 
 /** Print a metric line (visible in CI logs), attach it to the test, and append to a JSONL file. */
 export function record(testInfo: TestInfo, scenario: string, metrics: Record<string, number | string>): void {
-  const row = { scenario, project: testInfo.project.name, ...metrics };
+  const row = { scenario, project: testInfo.project.name, build: process.env.SITE_BUILD ?? '', ...metrics };
   console.log(`PERF ${JSON.stringify(row)}`);
   testInfo.annotations.push({ type: 'perf', description: JSON.stringify(metrics) });
   const file = path.join('test-results', 'perf-metrics.jsonl');

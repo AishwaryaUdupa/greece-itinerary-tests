@@ -7,7 +7,7 @@ scenarios, is shared. Charters live in `.claude/agents/`.
 | --- | --- | --- | --- | --- |
 | `ui-test-agent` | `pages/`, `fixtures/` | `tests/ui/` | `ui-agent` | `npm run test:ui` |
 | `api-test-agent` | `utils/api/` | `tests/api/` | `api-agent` | `npm run test:api` |
-| `perf-test-agent` | `utils/perf.ts`, `utils/phases.ts`, `scripts/perf-summary.js` | `tests/perf/` | `performance` | `npm run test:perf` |
+| `perf-test-agent` | `utils/perf.ts`, `utils/phases.ts`, `utils/history.ts`, `scripts/perf-summary.js`, `scripts/perf-history.js`, `data/` | `tests/perf/` | `performance` | `npm run test:perf` |
 | shared (UI + API) | `utils/routes.ts` | `tests/e2e/` | `fullstack` | `npm run test:e2e` |
 | `api-test-agent` (shared mock layer) | `mock/` | `tests/api/mock-layer.spec.ts` | `api-agent` | `npm run test:api` |
 
@@ -29,6 +29,9 @@ A reusable local mock server that e2e tests and performance experiments plug int
 
 Tests opt in with the `mockLayer` fixture; the server itself is a worker-scoped fixture so its lifetime matches the singleton.
 Only third-party, non-essential scripts may be stubbed, never the site's own bundles. The layer must not depend on tests, pages or fixtures.
+
+## Performance history (`data/perf-history.jsonl`)
+One row per scenario per CI run, appended with `node scripts/perf-history.js ingest <runId>` after a run. The Slow 4G LCP gate uses the median and spread of the last 10 rows (`utils/history.ts`), capped by the fixed budget; with fewer than 5 rows it falls back to the fixed budget. Each row carries the site build id (`SITE_BUILD`). The long load-phase tests are tagged `@phases` and are skipped on pushes when the site build has not changed.
 
 ## Enforced boundaries
 `npm run check:boundaries` fails CI when, for example, a UI test uses the `request` fixture, an API test

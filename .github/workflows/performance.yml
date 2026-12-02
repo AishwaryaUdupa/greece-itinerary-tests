@@ -23,8 +23,32 @@ jobs:
       - run: npm install
       - run: npm run check:boundaries
       - run: npx playwright install --with-deps chromium
+      # The long load-phase tests only matter when the site ships a new build. The build id is in its bundle paths.
+      - name: Detect site build
+        id: build
+        run: |
+          id=$(curl -sL -A "Mozilla/5.0" https://wanderlog.com/tp/88375/greece-trip-planner | grep -oE '[0-9a-f]{8}/compiled/' | head -1 | cut -d/ -f1 || true)
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+          echo "SITE_BUILD=${id}" >> "$GITHUB_ENV"
+          mkdir -p .build-seen && echo "${id}" > .build-seen/id
+          echo "Detected site build: '${id}'" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remember seen site builds
+        id: seen
+        if: steps.build.outputs.id != ''
+        uses: actions/cache@v4
+        with:
+          path: .build-seen
+          key: site-build-${{ steps.build.outputs.id }}
+      - name: Decide scope
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ steps.seen.outputs.cache-hit }}" != "true" ]; then
+            echo "skip=" >> "$GITHUB_OUTPUT"; echo "Running all performance tests (event=${{ github.event_name }}, build seen before=${{ steps.seen.outputs.cache-hit }})" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=--grep-invert @phases" >> "$GITHUB_OUTPUT"; echo "Site build unchanged: skipping the long load-phase tests" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Run performance tests (single worker)
-        run: npx playwright test --project=performance --workers=${{ inputs.workers || 1 }}
+        run: npx playwright test --project=performance --workers=${{ inputs.workers || 1 }} ${{ steps.scope.outputs.skip }}
       - name: Performance summary
         if: ${{ !cancelled() }}
         run: |

@@ -9,6 +9,7 @@ import {
   readNavMetrics,
   record,
 } from '../../utils/perf';
+import { baseline, readHistory, samples } from '../../utils/history';
 import { routes } from '../../utils/routes';
 
 /**
@@ -117,7 +118,14 @@ test.describe('Traveller on mobile data', () => {
     await context.close();
 
     expect.soft(m.loadMs, `load ${m.loadMs}ms on Slow 4G`).toBeLessThanOrEqual(budgets.slow4gLoadMs);
-    expect.soft(m.lcpMs, `LCP ${m.lcpMs}ms on Slow 4G (baseline ${budgets.slow4gLcpBaselineMs}ms +20%)`).toBeLessThanOrEqual(budgets.slow4gLcpMs);
+    // Rolling baseline from the last CI runs (data/perf-history.jsonl); the fixed budget is the fallback and the ceiling.
+    const hist = baseline(samples(readHistory(), 'slow-4g: Greece trip planner', 'lcpMs'));
+    const lcpLimit = hist.threshold === null ? budgets.slow4gLcpMs : Math.min(hist.threshold, budgets.slow4gLcpMs);
+    testInfo.annotations.push({
+      type: 'lcp-gate',
+      description: hist.threshold === null ? `fixed ${lcpLimit}ms (history has ${hist.n} samples)` : `history median ${Math.round(hist.median)}ms of ${hist.n} runs, limit ${Math.round(lcpLimit)}ms`,
+    });
+    expect.soft(m.lcpMs, `LCP ${m.lcpMs}ms on Slow 4G (limit ${Math.round(lcpLimit)}ms)`).toBeLessThanOrEqual(lcpLimit);
     if (m.lcpMs > budgets.slow4gLcpTargetMs) {
       testInfo.annotations.push({ type: 'advisory', description: `Slow 4G LCP ${m.lcpMs}ms is above the ${budgets.slow4gLcpTargetMs}ms target` });
     }

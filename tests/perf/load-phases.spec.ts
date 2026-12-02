@@ -39,7 +39,7 @@ const medianOf = (runs: Record<string, number | string>[]) => {
 };
 
 for (const v of variants) {
-  test(`phases: Greece trip planner, Slow 4G, ${v.name} @perf`, async ({ browser, browserName }, testInfo) => {
+  test(`phases: Greece trip planner, Slow 4G, ${v.name} @perf @phases`, async ({ browser, browserName }, testInfo) => {
     test.skip(browserName !== 'chromium', 'uses the Chrome DevTools Protocol');
     const runs: Record<string, number | string>[] = [];
     for (let i = 0; i < 3; i++) runs.push(await measurePhases(browser, routes.planner, { ...v.opts, slow4g: true }));
@@ -53,7 +53,7 @@ const otherPages = [
 ];
 for (const p of otherPages) {
   for (const v of [variants[0], variants[3]]) {
-    test(`phases: ${p.name}, Slow 4G, ${v.name} @perf`, async ({ browser, browserName }, testInfo) => {
+    test(`phases: ${p.name}, Slow 4G, ${v.name} @perf @phases`, async ({ browser, browserName }, testInfo) => {
       test.skip(browserName !== 'chromium', 'uses the Chrome DevTools Protocol');
       record(testInfo, `phases: ${p.name}, ${v.name}`, await measurePhases(browser, p.path, { ...v.opts, slow4g: true }));
     });
@@ -74,7 +74,7 @@ const lcpFirstVariants = [
   },
 ];
 for (const v of lcpFirstVariants) {
-  test(`phases: Greece trip planner, Slow 4G, ${v.name} @perf`, async ({ browser, browserName }, testInfo) => {
+  test(`phases: Greece trip planner, Slow 4G, ${v.name} @perf @phases`, async ({ browser, browserName }, testInfo) => {
     test.skip(browserName !== 'chromium', 'uses the Chrome DevTools Protocol');
     const probe = await measurePhases(browser, routes.planner, { slow4g: true });
     const lcpUrl = String(probe.lcpUrl);

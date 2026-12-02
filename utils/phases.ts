@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { deferrableThirdParties } from './perf';
+import { deferrableThirdParties, trackWeight } from './perf';
 
 /**
  * Where does a cold load spend its time? Measures the phases of one page load so we can say
@@ -94,6 +94,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     }
   });
 
+  const weight = trackWeight(page);
   await page.goto(pagePath, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForTimeout(3000); // late LCP candidates and the API calls that follow the first render
   const ph = await page.evaluate(() => {
@@ -102,6 +103,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     return { ...w.__ph, ttfb: nav.responseStart, load: nav.loadEventEnd, dcl: nav.domContentLoadedEventEnd, host: location.hostname };
   });
   const counters = Object.fromEntries(((await cdp.send('Performance.getMetrics')) as any).metrics.map((m: any) => [m.name, m.value]));
+  const w = await weight.finish();
   await context.close();
 
   // ---- derive phases (all milliseconds from navigation start) ----
@@ -159,6 +161,12 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     ttfbMs: ms(ph.ttfb),
     fcpMs: ms(ph.fcp),
     lcpMs: ms(ph.lcp),
+    // everything the page fetched, from the same load as the timings
+    transferMB: w.transferMB,
+    decodedMB: w.decodedMB,
+    jsTransferMB: w.jsTransferMB,
+    jsDecodedMB: w.jsDecodedMB,
+    requests: w.requests,
     lcpElement: ph.lcpEl || 'unknown',
     loadMs: ms(ph.load),
     // network: what competed for the pipe before the first meaningful render
