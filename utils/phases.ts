@@ -16,7 +16,7 @@ export type PhaseOptions = {
   prepare?: (page: Page) => Promise<void>;
 };
 
-type Req = { url: string; type: string; start: number; firstByte: number; end: number; bytes: number; initiatorUrl: string };
+type Req = { url: string; type: string; start: number; firstByte: number; end: number; bytes: number; initiatorUrl: string; initiatorType: string };
 
 const mb = (b: number) => Math.round((b / 1048576) * 100) / 100;
 const ms = (v: number) => Math.round(v);
@@ -57,7 +57,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     if (t0 < 0 && e.type === 'Document') t0 = e.timestamp;
     const initiator = e.initiator ?? {};
     const initiatorUrl = initiator.url ?? initiator.stack?.callFrames?.[0]?.url ?? '';
-    reqs.set(e.requestId, { url: e.request.url, type: e.type ?? '', start: e.timestamp, firstByte: 0, end: 0, bytes: 0, initiatorUrl });
+    reqs.set(e.requestId, { url: e.request.url, type: e.type ?? '', start: e.timestamp, firstByte: 0, end: 0, bytes: 0, initiatorUrl, initiatorType: initiator.type ?? '' });
   });
   cdp.on('Network.responseReceived', (e: any) => {
     const r = reqs.get(e.requestId);
@@ -155,6 +155,38 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
   const afterLcp = done.filter((r) => rel(r.end) > ph.lcp).sort((a, b) => b.bytes - a.bytes);
   const topAfterLcp = afterLcp.slice(0, 8).map(label).join(' | ');
   const topBeforeLcp = [...beforeLcp].sort((a, b) => b.bytes - a.bytes).slice(0, 8).map(label).join(' | ');
+  // Who asked for each third-party resource? Edge = requester -> third-party host, with count and size.
+  const hostOf = (u: string) => {
+    try {
+      return new URL(u).hostname;
+    } catch {
+      return '';
+    }
+  };
+  const own = (h: string) => /wanderlog/i.test(h);
+  const parentLabel = (r: Req) => {
+    if (r.initiatorType === 'parser') return 'page HTML';
+    if (!r.initiatorUrl) return r.initiatorType === 'script' ? 'script (unknown)' : r.initiatorType || 'other';
+    const h = hostOf(r.initiatorUrl);
+    return own(h) ? `site:${(r.initiatorUrl.split('/').pop() ?? '').split('?')[0].replace(/[0-9a-f]{8,}/g, '#').slice(0, 24)}` : h;
+  };
+  const edgeMap = new Map<string, { from: string; to: string; n: number; bytes: number }>();
+  for (const r of done) {
+    const to = hostOf(r.url);
+    if (!to || own(to)) continue;
+    const from = parentLabel(r);
+    const key = `${from}>${to}`;
+    const e = edgeMap.get(key) ?? { from, to, n: 0, bytes: 0 };
+    e.n++;
+    e.bytes += r.bytes;
+    edgeMap.set(key, e);
+  }
+  const thirdPartyEdges = JSON.stringify(
+    [...edgeMap.values()]
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 30)
+      .map((e) => ({ from: e.from, to: e.to, n: e.n, kb: Math.round(e.bytes / 1024) })),
+  );
   const waitedAfterBundle = mainBundle ? Math.max(0, ph.lcp - rel(mainBundle.end)) : 0;
 
   return {
@@ -177,6 +209,7 @@ export async function measurePhases(browser: Browser, pagePath: string, opts: Ph
     deferrableMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => deferrableThirdParties.test(r.url)))),
     otherDomainMbBeforeLcp: mb(sumBytes(beforeLcp.filter((r) => !firstParty(r.url)))),
     topHostsBeforeLcp: topHosts,
+    thirdPartyEdges,
     topBeforeLcp,
     topAfterLcp,
     lcpUrl: ph.lcpUrl,
