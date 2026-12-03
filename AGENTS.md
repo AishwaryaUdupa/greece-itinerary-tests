@@ -7,7 +7,7 @@ scenarios, is shared. Charters live in `.claude/agents/`.
 | --- | --- | --- | --- | --- |
 | `ui-test-agent` | `pages/`, `fixtures/` | `tests/ui/` | `ui-agent` | `npm run test:ui` |
 | `api-test-agent` | `utils/api/` | `tests/api/` | `api-agent` | `npm run test:api` |
-| `perf-test-agent` | `utils/perf.ts`, `utils/phases.ts`, `utils/history.ts`, `scripts/perf-summary.js`, `scripts/perf-history.js`, `data/` | `tests/perf/` | `performance` | `npm run test:perf` |
+| `perf-test-agent` | `utils/perf.ts`, `utils/phases.ts`, `utils/history.ts`, `utils/thirdPartyGraph.ts`, `scripts/perf-summary.js`, `scripts/perf-history.js`, `scripts/graph-learn.js`, `data/` | `tests/perf/` | `performance` | `npm run test:perf` |
 | shared (UI + API) | `utils/routes.ts` | `tests/e2e/` | `fullstack` | `npm run test:e2e` |
 | `api-test-agent` (shared mock layer) | `mock/` | `tests/api/mock-layer.spec.ts` | `api-agent` | `npm run test:api` |
 
@@ -41,3 +41,6 @@ imports a page object, or a perf test drives clicks. It runs before any tests in
 - Found a backend bug through the UI? Reproduce it in `tests/api/` (API agent), keep the journey in `tests/ui/`.
 - Perf budget breached? The perf agent reports it with the measured numbers; it does not edit UI or API tests.
 - New behaviour that needs both sides to agree? Add a step to a `tests/e2e/` scenario.
+
+## Third-party graph (`data/third-party-graph.json`)
+Host -> adjacency list of hosts it requests (`$document` = page HTML, `$site-script` = script on the site's own domain). `utils/thirdPartyGraph.ts` loads it, walks it (`closure`) and merges new observations (`learn`). A new host or edge is learned and logged as `GRAPHLEARN`, never a failure. `node --experimental-strip-types scripts/graph-learn.js <runId>` merges a CI run's `DEPGRAPH` lines into the file.

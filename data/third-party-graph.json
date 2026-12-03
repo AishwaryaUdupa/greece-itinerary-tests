@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "updated": "2026-12-03",
+  "nodes": {
+    "$document": [
+      "$site-script",
+      "fonts.googleapis.com",
+      "fonts.gstatic.com",
+      "itin-compiled.azureedge.net",
+      "itin-marketing.sfo2.cdn.digitaloceanspaces.com",
+      "www.googletagmanager.com"
+    ],
+    "$site-script": [
+      "cdn.amplitude.com",
+      "cdn.jsdelivr.net"
+    ],
+    "analytics.google.com": [],
+    "api.maptiler.com": [],
+    "cdn.amplitude.com": [],
+    "cdn.jsdelivr.net": [
+      "api.maptiler.com",
+      "maputnik.github.io",
+      "sessions.bugsnag.com",
+      "tiles.stadiamaps.com"
+    ],
+    "cdn.lr-ingest.io": [],
+    "fonts.googleapis.com": [],
+    "fonts.gstatic.com": [],
+    "itin-compiled.azureedge.net": [
+      "cdn.lr-ingest.io",
+      "js.stripe.com"
+    ],
+    "itin-marketing.sfo2.cdn.digitaloceanspaces.com": [],
+    "js.stripe.com": [],
+    "maputnik.github.io": [],
+    "sessions.bugsnag.com": [],
+    "stats.g.doubleclick.net": [],
+    "tiles.stadiamaps.com": [],
+    "www.google.com": [],
+    "www.googletagmanager.com": [
+      "analytics.google.com",
+      "stats.g.doubleclick.net",
+      "www.google.com"
+    ]
+  }
+}
