@@ -73,6 +73,8 @@ interaction feedback, server latency and compression). Budgets are in `utils/per
 via `PERF_*` environment variables. CI summary tables come from `scripts/perf-summary.js`.
 
 ## Meko as the context layer
+Demo video: [`docs/demo.mp4`](docs/demo.mp4) (4:34) · submission summary: [`docs/SUBMISSION.md`](docs/SUBMISSION.md)
+
 Coding agents (UI, API, perf) work on this repo across many sessions. Meko is where what they learn persists, so a new session starts from facts, not from re-reading 400+ history rows.
 
 | What | Where it lives in Meko | Produced by |
