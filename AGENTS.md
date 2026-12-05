@@ -44,3 +44,10 @@ imports a page object, or a perf test drives clicks. It runs before any tests in
 
 ## Third-party graph (`data/third-party-graph.json`)
 Host -> adjacency list of hosts it requests (`$document` = page HTML, `$site-script` = script on the site's own domain). `utils/thirdPartyGraph.ts` loads it, walks it (`closure`) and merges new observations (`learn`). A new host or edge is learned and logged as `GRAPHLEARN`, never a failure. `node --experimental-strip-types scripts/graph-learn.js <runId>` merges a CI run's `DEPGRAPH` lines into the file.
+
+## Meko context loop (`scripts/meko-context.js`)
+Meko is the project's context layer. Before starting, an agent searches Meko for the latest context pack and the findings stored with it; after a CI run it regenerates the pack and stores it back.
+1. After `node scripts/perf-history.js ingest <runId>` and `scripts/graph-learn.js <runId>`, run `npm run meko:context` (writes `data/meko-context-pack.md`, about 1 KB).
+2. Store the pack with Meko `memory_add` (and `memory_update` when the same fact changes), in the project's datapack.
+3. Next session: `context_search` / `memory_search` for "greece itinerary tests context pack" before reading history files.
+Keep findings honest: savings accrue to the site under test, not to Meko.

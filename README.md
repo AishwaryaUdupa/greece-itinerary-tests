@@ -72,6 +72,31 @@ Use the `mockLayer` fixture (`tests/e2e/mock-routing.spec.ts`). See `AGENTS.md` 
 interaction feedback, server latency and compression). Budgets are in `utils/perf.ts` and overridable
 via `PERF_*` environment variables. CI summary tables come from `scripts/perf-summary.js`.
 
+## Meko as the context layer
+Coding agents (UI, API, perf) work on this repo across many sessions. Meko is where what they learn persists, so a new session starts from facts, not from re-reading 400+ history rows.
+
+| What | Where it lives in Meko | Produced by |
+| --- | --- | --- |
+| Run-by-run savings table and cost-to-serve/margin model | datapack artifacts (`run-savings-table.xlsx`) | perf agent from `data/perf-history.jsonl` |
+| Third-party graph (hosts, adjacency lists) | datapack artifact + memory | `scripts/graph-learn.js` |
+| Findings and decisions (what is measured vs assumed) | memory entries | agents, via `memory_add` |
+| Context pack (state, medians, rules) | memory | `npm run meko:context` |
+
+Loop: search Meko before work, run tests, ingest the CI run, regenerate the pack (`npm run meko:context`), store it back. Details in `AGENTS.md`.
+
+Measured so far (9 CI runs): routing third parties to the local mock server saves about 0.64 MB (11%) per planner view; deferring the promo video and mocking third parties moves Slow 4G LCP on the planner from about 14.3 s to about 5.9 s with the LCP image prioritised. Savings accrue to the site under test, not to Meko.
+
+## Setup
+```
+npm ci
+npm run install:browsers
+npm run check:boundaries
+npm run test:critical      # fast gate
+npm run test:perf          # performance project, then summary
+npm run meko:context       # regenerate the Meko context pack
+```
+Set `BASE_URL` to test a different site (default: Wanderlog Greece planner).
+
 ## Layout
 
 ```
