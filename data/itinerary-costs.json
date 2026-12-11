@@ -1,0 +1,20 @@
+{
+  "itinerary": "Greece 7-day itinerary (per traveller)",
+  "route": "/view/tplfdvudmy/greece-guide--7-day-itinerary",
+  "days": 7,
+  "note": "ALL NUMBERS ARE ASSUMPTIONS, not collected or sourced prices. Replace with real collected prices before relying on any quote.",
+  "assumptions": {
+    "currency": "EUR",
+    "margin": { "flights": 0.06, "lodging": 0.15, "transport": 0.12, "activities": 0.25 },
+    "seasonFactor": { "off": 0.9, "shoulder": 1.0, "peak": 1.2 },
+    "floorMargin": 0.05,
+    "baselineMarkup": 0.1
+  },
+  "components": [
+    { "name": "Return flights", "category": "flights", "unitCost": 220, "quantity": 1 },
+    { "name": "Hotel nights", "category": "lodging", "unitCost": 85, "quantity": 6 },
+    { "name": "Ferries", "category": "transport", "unitCost": 45, "quantity": 2 },
+    { "name": "Local transport", "category": "transport", "unitCost": 60, "quantity": 1 },
+    { "name": "Activities", "category": "activities", "unitCost": 30, "quantity": 5 }
+  ]
+}
