@@ -4,6 +4,8 @@ Playwright (TypeScript) tests that exercise the way real travellers plan a trip 
 Greece on a travel-planning site. Default target: [Wanderlog](https://wanderlog.com)'s
 Greece trip planner. Point `BASE_URL` at a different site and adapt the page objects to reuse it.
 
+**New here?** See [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) for step-by-step install and usage.
+
 ## Real-world journeys covered
 
 | # | Traveller goal | What is verified |
