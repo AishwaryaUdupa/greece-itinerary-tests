@@ -1,0 +1,34 @@
+flowchart TD
+  S([START]) --> L["load_data<br/>banks.csv, workbook inputs"]
+  L --> C{"data_check<br/>fair value + ROE present?"}
+  C -- missing --> NG1["NO GO<br/>reason: data gap"]
+  C -- ok --> M["compute_methods<br/>justified P/B price<br/>earnings P/E price"]
+  M --> H1[/"HUMAN 1: choose weights<br/>P/B vs P/E, required return, growth<br/>(interrupt)"/]
+  H1 --> B["blend_price<br/>weighted fair value<br/>+ low/high sensitivity range"]
+  B --> F["fx_pressure<br/>premium and official-rate check<br/>calm / watch / stress"]
+  B --> P["profit_scenario<br/>profit surplus: ROE and price change"]
+  B --> W["default_haircut<br/>loan-loss cut to profit"]
+  F --> J{{"join (fan-in)<br/>each branch writes its OWN state key<br/>merged by reducers: no overwrites"}}
+  P --> J
+  W --> J
+  J --> H2[/"HUMAN 2: enter real market price<br/>fee, expected rise, position cap<br/>(interrupt)"/]
+  H2 --> R["rules<br/>margin of safety, fees, cap"]
+  R --> D{"decision"}
+  D -- stress or rules fail --> NG2["NO GO + blocking reasons"]
+  D -- all pass --> GO["GO (proposal only)"]
+  GO --> V{"price still valid?<br/>re-check market price and timestamp"}
+  V -- changed or stale --> H2
+  V -- same --> H3[/"HUMAN 3: approve or reject<br/>(interrupt)"/]
+  H3 --> LOG["log_decision<br/>weights, inputs, outcome"]
+  NG1 --> LOG
+  NG2 --> LOG
+  LOG --> K[("Meko memory<br/>decision record")]
+  LOG --> E([END])
+  classDef human fill:#fff3cd,stroke:#b8860b,color:#000;
+  classDef stop fill:#f8d7da,stroke:#a94442,color:#000;
+  classDef go fill:#d4edda,stroke:#3c763d,color:#000;
+  class H1,H2,H3 human
+  classDef par fill:#d6eaf8,stroke:#2874a6,color:#000;
+  class F,P,W,J par
+  class NG1,NG2 stop
+  class GO go
