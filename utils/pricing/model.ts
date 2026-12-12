@@ -5,7 +5,7 @@
  */
 export type Season = 'off' | 'shoulder' | 'peak';
 export type Category = 'flights' | 'lodging' | 'transport' | 'activities';
-export type Component = { name: string; category: Category; unitCost: number; quantity: number };
+export type Component = { name: string; category: Category; unitCost: number; quantity: number; location?: string };
 export type Assumptions = {
   currency: string;
   /** margin on the selling price per category, e.g. 0.15 means price = cost / (1 - 0.15) */
