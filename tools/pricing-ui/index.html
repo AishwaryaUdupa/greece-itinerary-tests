@@ -100,7 +100,7 @@ tr.sel td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 const DEFAULTS={itinerary:"Greece 7-day itinerary (per traveller)",days:7,
  note:"ALL NUMBERS ARE ASSUMPTIONS, not collected or sourced prices. Replace with real collected prices before relying on any quote.",
  assumptions:{currency:"EUR",margin:{flights:.06,lodging:.15,transport:.12,activities:.25},seasonFactor:{off:.9,shoulder:1,peak:1.2},floorMargin:.05,baselineMarkup:.1},
- components:[{name:"Return flights",category:"flights",unitCost:220,quantity:1},{name:"Hotel nights",category:"lodging",unitCost:85,quantity:6},{name:"Ferries",category:"transport",unitCost:45,quantity:2},{name:"Local transport",category:"transport",unitCost:60,quantity:1},{name:"Activities",category:"activities",unitCost:30,quantity:5}]};
+ components:[{name:"Return flights",category:"flights",unitCost:220,quantity:1},{name:"Hotel nights",category:"lodging",unitCost:85,quantity:6},{name:"Ferries",category:"transport",unitCost:45,quantity:2},{name:"Local transport",category:"transport",unitCost:60,quantity:1},{name:"Activities",category:"activities",unitCost:30,quantity:5},{name:"Santorini sunset cruise, Oia and caldera",category:"activities",unitCost:65,quantity:1,location:"Santorini"}]};
 const CATS=['flights','lodging','transport','activities'],SEASONS=['off','shoulder','peak'];
 const $=id=>document.getElementById(id);
 let comps=[];
@@ -128,7 +128,7 @@ function update(){const a=readA();const e=validate(a);$('err').textContent=e;if(
   return`<tr class="${s===sel?'sel':''}"><td class="k">${k}</td><td class="n">${money(p,cur)}</td><td class="n">${pct(m)}</td><td class="n chg ${cls}">${d==null?'-':(d>0?'+':'')+pct(d)}</td></tr>`}).join('');
  const l=model(a,sel);$('lines').tBodies[0].innerHTML=l.map((x,i)=>`<tr><td></td><td class="n">${money(x.cost,cur)}</td><td class="n">${money(b[i].price,cur)}</td><td class="n">${money(x.price,cur)}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="n"><b>${money(bc,cur)}</b></td><td class="n"><b>${money(bp,cur)}</b></td><td class="n"><b>${money(sum(l,'price'),cur)}</b></td></tr>`;
  [...$('lines').tBodies[0].rows].slice(0,l.length).forEach((tr,i)=>tr.cells[0].textContent=l[i].name||'(unnamed)');
- const out={...DEFAULTS,assumptions:a,components:comps.map(c=>({name:c.name,category:c.category,unitCost:c.unitCost,quantity:c.quantity}))};$('json').value=JSON.stringify(out,null,2)}
+ const out={...DEFAULTS,assumptions:a,components:comps.map(c=>({name:c.name,category:c.category,unitCost:c.unitCost,quantity:c.quantity,...(c.location?{location:c.location}:{})}))};$('json').value=JSON.stringify(out,null,2)}
 function init(){comps=DEFAULTS.components.map(c=>({...c}));setA(DEFAULTS.assumptions);renderComps();update()}
 document.querySelectorAll('#a-general input,.grid4 input,#season').forEach(el=>el.addEventListener('input',update));
 $('season').addEventListener('change',update);
