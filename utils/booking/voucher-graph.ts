@@ -71,10 +71,19 @@ export function maxVoucherDeferred(r: Rates, minMargin: number): number {
 }
 
 /** Deferred settlement: vouchers can only be redeemed at stops AFTER the cruise stop, found by breadth-first search. */
-export function planDeferred(r: Rates, minMargin: number, cruiseStop = 'Santorini', graph = ROUTE, vouchers = VOUCHERS): Plan {
+/**
+ * SPEND CAP: expected voucher cost (redeemed share) may not exceed `capShare` of the gross margin on the booking
+ * (price - cruise cost). capShare = 1 means no extra cap beyond the margin floor.
+ */
+export function voucherCap(r: Rates, minMargin: number, capShare: number): number {
+  const gross = Math.max(0, r.price - r.cruiseCost);
+  return Math.min(maxVoucherDeferred(r, minMargin), r2((capShare * gross) / r.redemption));
+}
+
+export function planDeferred(r: Rates, minMargin: number, cruiseStop = 'Santorini', graph = ROUTE, vouchers = VOUCHERS, capShare = 1): Plan {
   const dr = { ...r, deferred: true };
   const reachable = collect(graph, vouchers, cruiseStop, false);
-  const p = plan(maxVoucherDeferred(r, minMargin), dr, graph, reachable);
+  const p = plan(voucherCap(r, minMargin, capShare), dr, graph, reachable);
   p.steps.unshift(`BFS from ${cruiseStop}: ${reachable.map((v) => v.stop).join(' > ')}`);
   return p;
 }

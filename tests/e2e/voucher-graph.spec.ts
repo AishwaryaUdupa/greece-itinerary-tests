@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fx from '../../data/itinerary-costs.json';
 import type { Assumptions, Component } from '../../utils/pricing/model';
 import { CruiseBooking } from '../../utils/booking/cruise-queue';
-import { collect, marginWith, plan, planDeferred, ROUTE, VOUCHERS } from '../../utils/booking/voucher-graph';
+import { collect, marginWith, plan, planDeferred, voucherCap, ROUTE, VOUCHERS } from '../../utils/booking/voucher-graph';
 
 const a = fx.assumptions as Assumptions;
 const comps = fx.components as Component[];
@@ -44,4 +44,20 @@ test('settling at the end of the trip improves the margin over paying at issue',
   expect(d.margin).toBeLessThan(d.marginNoVoucher); // still below no vouchers on these assumptions
   // worst case: every voucher redeemed still respects the floor
   expect(marginWith(d.issued, { ...rates, redemption: 1, deferred: true })).toBeGreaterThanOrEqual(a.floorMargin);
+});
+
+test('a spend cap keeps expected voucher cost within its share of the gross margin', () => {
+  const gross = rates.price - rates.cruiseCost;
+  for (const cap of [0, 0.1, 0.2, 0.5]) {
+    const p = planDeferred(rates, a.floorMargin, 'Santorini', undefined, undefined, cap);
+    expect(p.spent * rates.redemption).toBeLessThanOrEqual(cap * gross + 1e-6);
+  }
+  expect(voucherCap(rates, a.floorMargin, 0)).toBe(0);
+});
+
+test('a tighter cap gives a better margin than a looser one, but never beats no vouchers', () => {
+  const tight = planDeferred(rates, a.floorMargin, 'Santorini', undefined, undefined, 0.2);
+  const loose = planDeferred(rates, a.floorMargin, 'Santorini', undefined, undefined, 1);
+  expect(tight.margin).toBeGreaterThan(loose.margin);
+  expect(tight.margin).toBeLessThanOrEqual(tight.marginNoVoucher);
 });

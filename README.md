@@ -5,6 +5,7 @@ Greece on a travel-planning site. Default target: [Wanderlog](https://wanderlog.
 Greece trip planner. Point `BASE_URL` at a different site and adapt the page objects to reuse it.
 
 **New here?** See [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) for step-by-step install and usage.
+See [docs/VALUE-ADDS.md](docs/VALUE-ADDS.md) for the voucher spend cap and other pricing add-ons.
 
 ## Real-world journeys covered
 
