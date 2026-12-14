@@ -1,0 +1,22 @@
+flowchart LR
+  P1((Pricing model<br/>assumption)):::as
+  P2((Santorini cruise<br/>price 104 peak)):::as
+  P3((Voucher spend cap<br/>result)):::re
+  P4((Pressure feedback<br/>result)):::re
+  P5((Share-fall alert<br/>assumed sensitivity)):::as
+  P6((GO / NO GO gates<br/>decision)):::de
+  P7((Calculator UI<br/>v1: five components)):::st
+  P8((Calculator UI<br/>v2: with cruise)):::de
+  P2 -- derived-from --> P1
+  P3 -- uses --> P2
+  P4 -- uses --> P1
+  P5 -- same-topic --> P4
+  P6 -- uses --> P5
+  P6 -- uses --> P3
+  P8 -- supersedes --> P7
+  P8 -- derived-from --> P2
+  P5 -. contradicts if real data differs .-> P6
+  classDef as fill:#fff4d6,stroke:#c9772b,color:#10231f
+  classDef re fill:#d9f1ed,stroke:#0b6b61,color:#10231f
+  classDef de fill:#0b6b61,stroke:#0b6b61,color:#ffffff
+  classDef st fill:#eeeeee,stroke:#999999,color:#777777

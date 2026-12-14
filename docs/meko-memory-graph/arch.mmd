@@ -1,0 +1,24 @@
+flowchart LR
+  A["Agents and people<br/>Claude, Cursor, team members"]:::a
+  W["Write path<br/>memory_add"]:::c
+  S["Read path<br/>memory_search, context_search"]:::c
+  N["Memory nodes<br/>fact, decision, assumption, result<br/>owner, datapack, confidence, freshness, use count"]:::g
+  E["Typed edges<br/>derived-from, supersedes, contradicts, uses, same-topic<br/>weight = how often co-retrieved"]:::g
+  X["Neighbour expansion<br/>top match plus its nearby nodes"]:::g
+  D["Governance<br/>dedupe and supersede, flag stale or contradicting, promote verified subgraphs"]:::o
+  M["Metering and pricing<br/>tokens saved per answer, storage per node, seats and shared subgraphs"]:::m
+  A --> W --> N
+  N <--> E
+  A --> S --> X
+  X --> N
+  X --> E
+  X -. "answer with context" .-> A
+  N --> D
+  E --> D
+  D --> M
+  X --> M
+  classDef a fill:#e8efee,stroke:#0b6b61,color:#10231f
+  classDef c fill:#ffffff,stroke:#5d6b69,color:#10231f
+  classDef g fill:#d9f1ed,stroke:#0b6b61,stroke-width:2px,color:#10231f
+  classDef o fill:#fff4d6,stroke:#c9772b,color:#10231f
+  classDef m fill:#0b6b61,stroke:#0b6b61,color:#ffffff
