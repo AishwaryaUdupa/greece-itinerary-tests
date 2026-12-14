@@ -18,7 +18,21 @@ Peak season, per traveller (price EUR 104, cost EUR 65, 50% redemption):
 
 **Limit:** a cap reduces the margin lost to vouchers. It does not raise the margin above the no-voucher level unless a partner brand funds the voucher or its face value is far above its cost.
 
+## Memory pruning (Meko memory-graph design)
+**What it does:** removes memory nodes and links that add cost or noise but little value, so the shared graph stays small and trustworthy. It is a proposal in `docs/meko-memory-graph/`, not a built Meko feature.
+
+**What gets pruned**
+- Cold nodes: never retrieved and with no strong links (archived, not deleted).
+- Weak edges: links rarely used when memories are retrieved together.
+- Superseded nodes: older versions replaced by a newer memory, for example calculator v1 replaced by v2.
+- Duplicates: near-identical memories merged into one.
+
+**Why it helps:** lower storage and search cost per customer, fewer tokens read by agents, and less risk of acting on stale facts.
+
+**Care needed:** keep a record of what was pruned so it can be restored, and never prune the only record of a decision or assumption just because it is old. The saving has not been measured here.
+
 ## Related
+- Memory-graph design: `docs/meko-memory-graph/README.md`
 - Currency pressure feedback: `utils/pricing/pressure-feedback.ts`
 - Share-fall alert: `bank-shares/pressure_alert.py`
 - Pricing calculator: `tools/pricing-ui/index.html`

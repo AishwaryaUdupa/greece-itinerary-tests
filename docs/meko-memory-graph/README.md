@@ -12,3 +12,6 @@ Design principles aimed at profit: retrieve neighbourhoods, own the edge weights
 Cautions: edges can be wrong, so keep them reviewable; graph search costs more than flat search, so check the token savings exceed the extra compute. Meko's real internals and pricing are unknown to the author.
 
 Derived from: the Bank shares datapack (valuation, currency pressure, share-fall alert, GO / NO GO gates).
+
+## Pruning
+Archive cold nodes (never retrieved, no strong edges), drop weak edges, retire superseded nodes and merge duplicates. Keep a record of what was pruned so it can be restored, and never prune the only record of a decision or assumption because it is old. Savings are unmeasured.
