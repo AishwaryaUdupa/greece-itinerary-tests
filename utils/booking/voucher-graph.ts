@@ -55,11 +55,11 @@ export type Plan = {
   issued: Voucher[]; left: Voucher[]; spent: number; budget: number; value: number;
   margin: number; marginNoVoucher: number; steps: string[];
 };
-export type Rates = { price: number; cruiseCost: number; redemption: number; topUpMargin: number; deferred?: boolean };
+export type Rates = { price: number; cruiseCost: number; redemption: number; topUpMargin: number; deferred?: boolean; partnerShare?: number };
 
-/** margin per traveller after vouchers. Default: cost paid at issue. With rates.deferred: cost is paid only for the redeemed share, settled at the end of the trip. A redeemed voucher brings cash top-up spend at the activities margin. */
+/** margin per traveller after vouchers. rates.partnerShare is the share of the voucher cost a partner brand pays (0 to 1). Default: cost paid at issue. With rates.deferred: cost is paid only for the redeemed share, settled at the end of the trip. A redeemed voucher brings cash top-up spend at the activities margin. */
 export function marginWith(issued: Voucher[], r: Rates): number {
-  const cost = issued.reduce((s, v) => s + v.cost, 0) * (r.deferred ? r.redemption : 1);
+  const cost = issued.reduce((s, v) => s + v.cost, 0) * (r.deferred ? r.redemption : 1) * (1 - (r.partnerShare ?? 0));
   const uplift = issued.reduce((s, v) => s + v.value * r.redemption * r.topUpMargin, 0);
   return Math.round(((r.price - r.cruiseCost - cost + uplift) / r.price) * 10000) / 10000;
 }
