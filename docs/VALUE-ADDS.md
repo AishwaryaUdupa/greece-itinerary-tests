@@ -16,7 +16,23 @@ Peak season, per traveller (price EUR 104, cost EUR 65, 50% redemption):
 | 20% | Beach club, Knossos tour | 35 | 35.0% | 32.5% |
 | 50% or 100% | four vouchers | 105 | 31.9% | 26.2% |
 
-**Limit:** a cap reduces the margin lost to vouchers. It does not raise the margin above the no-voucher level unless a partner brand funds the voucher or its face value is far above its cost.
+**Limit:** a cap reduces the margin lost to vouchers. It does not raise the margin above the no-voucher level unless a partner brand funds the voucher (see selling cycles below) or its face value is far above its cost.
+
+## Selling cycles, a lock and a partner brand
+**What it does:** every cruise purchase goes through a lock (`utils/booking/cycle-lock.ts`), so two buyers never take the same slot. A cycle sells 3 places at one rate. When it is full, the next buyer pays the next selling rate (a 5% step, capped at 15%). Each cycle carries the voucher bundle, and a partner brand pays a share of the voucher cost.
+
+**Peak margin per traveller (50% redemption, four vouchers):**
+
+| Partner pays | Cycle 1 (EUR 104) | Cycle 2 (EUR 109.20) | Cycle 3 (EUR 114.40) |
+| --- | --- | --- | --- |
+| 0% | 31.9% | 35.1% | 38.0% |
+| 31% | 37.5% | 40.5% | 43.2% |
+| 50% | 41.0% | 43.8% | 46.4% |
+| 100% | 50.1% | 52.5% | 54.6% |
+
+With no vouchers the margin is 37.5% in cycle 1 and 40.5% in cycle 2.
+
+**Reading it:** partner funding of about 31% brings the margin back to the no-voucher level, and more beats it. The higher rate in later cycles raises the margin by raising the price, with no demand loss modelled, so it is not a like-for-like gain. The lock works inside one process; a real service needs a database lock. The 5% step, 15% cap, 3 slots, partner shares and voucher terms are assumptions.
 
 ## Memory pruning (Meko memory-graph design)
 **What it does:** removes memory nodes and links that add cost or noise but little value, so the shared graph stays small and trustworthy. It is a proposal in `docs/meko-memory-graph/`, not a built Meko feature.
