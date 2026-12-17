@@ -47,6 +47,14 @@ With no vouchers the margin is 37.5% in cycle 1 and 40.5% in cycle 2.
 
 **Care needed:** keep a record of what was pruned so it can be restored, and never prune the only record of a decision or assumption just because it is old. The saving has not been measured here.
 
+## Queens pricing (depth-first search over price tiers)
+
+Each buyer is a row and each price tier a column (8 tiers, 104 to 119.60). Two buyers attack if they share a price or sit on the same diagonal, so prices cannot form a straight ladder. Depth-first search with backtracking places one buyer per row; `utils/booking/queens-pricing.ts` (`solve`, `placementMargin`).
+
+**Results (peak, per traveller):** n=8 has 92 valid placements (15,720 nodes), n=10 has 724; every placement earns the same revenue, 894.40. Margin at 0 / 31% / 50% partner funding: flat 104 = 31.9 / 37.5 / 41.0; cycles 3-3-2 = 34.7 / 40.1 / 43.5; queens = 36.6 / 41.9 / 45.1.
+
+**Care needed:** the gain comes from finer price tiers, not from the queens rule. It assumes buyers accept up to +15%; demand loss is not modelled, so treat the figures as an upper bound. Tiers and partner shares are assumptions.
+
 ## Related
 - Memory-graph design: `docs/meko-memory-graph/README.md`
 - Currency pressure feedback: `utils/pricing/pressure-feedback.ts`
