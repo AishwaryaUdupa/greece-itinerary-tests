@@ -23,3 +23,11 @@ Run the tests: `python3 -m pytest trader-erp/tests`. `build_graph()` needs `pip 
 - `roles.py`: retail trader, desk trader, analyst (recommends only), compliance (approves only). Caps, quote age, strategies, currency-watch handling and second approval differ by role. All limits are assumptions.
 - `decision.py`: the GO / NO GO rules in Python. The page's JavaScript was checked against it on 600 random cases with no differences.
 - `notifications.py`: one Notifier with SMTP, webhook and file adapters. Bad or empty recipients are skipped, repeated keys are sent once, failures are retried with backoff. Nothing is sent unless you configure an adapter; the page's outbox only queues.
+
+## Kafka request queue (`kafka_queue/`)
+Requests enter through `RequestQueue.submit()` and are processed first in, first out per holding.
+- **Order:** Kafka orders only inside a partition, so each request is keyed by `bank_id`; one bank's requests share a partition and are read in write order. Different banks run in parallel. For one global FIFO use a single partition (`create-topics.sh`).
+- **Validation first:** blank, null and empty requests are rejected with issues and never enter the queue.
+- **At-least-once, handled once:** the worker commits only after the handler succeeds; a redelivery after a crash is skipped by request id.
+- **Poison requests:** after retries a failing request moves to `trader.requests.dlq`, so it cannot block its partition (that one request leaves the order).
+- `broker.py` has the interface and an in-memory broker with Kafka's rules (partitions, offsets, consumer groups, commit); `kafka_broker.py` is the real adapter (`confluent-kafka`, idempotent producer, `acks=all`, manual commit) and was **not run**: there is no Kafka broker or package here. `docker-compose.yml` starts a local single-node broker.
