@@ -17,3 +17,9 @@ Advises a trader on how to sell inside a window. It compares strategies by simul
 Rules: blank, null and empty inputs are "missing" and come back as issues, never exceptions. A quote is marked stale only when no step holds a lease on it (deferred until release). Two traders at the same price are served in arrival order under one lock, so a level is never oversold.
 
 Run the tests: `python3 -m pytest trader-erp/tests`. `build_graph()` needs `pip install langgraph`; it was not run here.
+
+## Web app, roles and notifications
+- `web/index.html`: the Trader desk page. Pick a role, bank and strategy, enter a real market price; it runs that strategy's workflow and answers GO or NO GO with every gate, compares strategies by simulation, routes approvals between roles and shows a notification outbox. Open the file in a browser; no server needed.
+- `roles.py`: retail trader, desk trader, analyst (recommends only), compliance (approves only). Caps, quote age, strategies, currency-watch handling and second approval differ by role. All limits are assumptions.
+- `decision.py`: the GO / NO GO rules in Python. The page's JavaScript was checked against it on 600 random cases with no differences.
+- `notifications.py`: one Notifier with SMTP, webhook and file adapters. Bad or empty recipients are skipped, repeated keys are sent once, failures are retried with backoff. Nothing is sent unless you configure an adapter; the page's outbox only queues.
