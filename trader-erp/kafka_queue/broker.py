@@ -87,6 +87,11 @@ class InMemoryBroker(Broker):
             tp = (record.topic, record.partition)
             self.committed[(group, tp)] = max(self.committed.get((group, tp), 0), record.offset + 1)
 
+    def lag(self, group):
+        """Records written but not yet committed by the group, summed over its partitions."""
+        with self._lock:
+            return sum(len(l) - self.committed.get((group, tp), 0) for tp, l in self.logs.items() if tp[0] == 'trader.requests')
+
     def restart(self, group):
         """Simulate a crash: unread-but-uncommitted records are delivered again."""
         with self._lock:
