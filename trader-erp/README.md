@@ -34,3 +34,23 @@ Requests enter through `RequestQueue.submit()` and are processed first in, first
 
 ### Parallel workers, one per partition (`kafka_queue/sharded.py`)
 `ShardedRunner` starts one worker thread per partition. A bank maps to one partition and a partition to one worker, so workers never share a bank. Three layers keep them from clashing: partition ownership by the consumer group; one lock per bank, so even if a rebalance briefly gives a partition to a new worker while the old one is still busy, the new one waits and the already-handled check runs inside the lock (no double run); and a `ClashGuard` that raises if two workers are ever inside the same bank. The handled-request set is shared and thread-safe. Tests (run 15 times, no flakes) cover per-bank order with 4 parallel workers, two partitions running at the same moment, no request handled twice under load, the rebalance overlap, and a bad request in one shard not stopping the others. This is thread-level parallelism in one process on the in-memory broker; with real Kafka each worker would be a separate consumer process in the same group.
+
+## Front door, recommendations, tokens, roles (gateway layer)
+
+| Item | Where | What it does |
+|---|---|---|
+| Blank, null, invalid input stopped before the queue | `gateway/gateway.py` `Gateway.clean/submit`, `validation.py` | Blank and null count as missing. Nothing invalid reaches Kafka. |
+| Duplicate requests | `Gateway.seen` (hash set of a SHA-256 fingerprint, with expiry) | Same tenant and same cleaned payload is answered `DUPLICATE`. Only queued requests are stored, so a failed one can be fixed and re-sent. |
+| NO GO is not sent | `Gateway.submit` + `recommend.py` | Returns failed gates, one fix per gate, GO alternatives, suggested prices, and a path whose expected net price only rises. |
+| Pattern-aware messages | `messages.py` | Reads `9,50`, `1.200,50`, `Bs 9`, `1h`, `31/12/2026`; says how it read them; never raises. |
+| Messages as their own service | `messages.MessageService` (versioned catalogue) | Small, no calls to other services, cacheable by the UI. Latency gain is not measured. |
+| Currency pressure service | `currency_service.py` | After 3 failed checks marks the feed down, emails once through the notifier, serves the last label marked stale, emails once on recovery. |
+| Nearest endpoint | `router.py` | Closest region, then lowest moving-average latency; unhealthy endpoints rest for a cooldown. A CDN only suits static files. |
+| Tenant isolation | `auth.py` | HMAC-signed token (tenant, role, banks, expiry). A bank cannot submit for another bank or read another tenant's request status. |
+| Failed-pattern hash map | `auth.FailurePatterns` | (tenant, error pattern) counts. 2nd repeat reroutes to another endpoint, 4th waits with a growing delay. |
+| Admin roles | `admin.py` | Only a token with role `admin` can add or change roles; fields validated; changes logged; decisions read the new settings. |
+| Same-price buyers | `queue_pricing.py` | Slow and fast pointers over price tiers; arrival order; waiting period; a buyer's limit stays resting; price never goes above a limit. |
+| Exceptions | `errors.py` | `TraderError` with `code` and `retryable`; the gateway turns every failure into a status dict. |
+| NO GO dashboard | `web/nogo.html` | Scenario bands for share price and market cap, rising-path table, EXPIRED / PRICE_LEVEL_TAKEN quotes. Scenarios, not forecasts. |
+
+Does this raise margin? Not by itself. These changes stop wasted and duplicate work, give clearer errors, and keep traders away from NO GO trades. Margin only moves if the strategy chosen sells at a higher net price, and that depends on assumed volatility and demand. Nothing here has been measured on real trades.

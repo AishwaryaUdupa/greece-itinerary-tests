@@ -1,0 +1,93 @@
+<title>NO GO dashboard</title>
+<meta name="claude:search" content="A dashboard for sell requests that came back NO GO on Bolivian bank shares. Pick a bank, price and horizon to see bear, base and bull scenario bands for share price and market cap, a path of steps that raises expected price, and a list of quotes marked EXPIRED or PRICE_LEVEL_TAKEN. Scenario planning, not a forecast.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{--bg:#f5f6f4;--card:#fff;--ink:#17201c;--mute:#5d6b64;--line:#dbe1dc;--acc:#0b6e8a;--bear:#b42318;--base:#0b6e8a;--bull:#0f7b4a;--warn:#9a6700;--warnbg:#fff4d6;--nobg:#fde7e4;--no:#b42318;--gobg:#dff3e8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1512;--card:#17201c;--ink:#e7eee9;--mute:#9db0a5;--line:#2b3932;--acc:#5cc3df;--bear:#ff8a7a;--base:#5cc3df;--bull:#4ade9a;--warn:#f0c14b;--warnbg:#3a2f10;--nobg:#3b1a16;--no:#ff8a7a;--gobg:#123626;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1512;--card:#17201c;--ink:#e7eee9;--mute:#9db0a5;--line:#2b3932;--acc:#5cc3df;--bear:#ff8a7a;--base:#5cc3df;--bull:#4ade9a;--warn:#f0c14b;--warnbg:#3a2f10;--nobg:#3b1a16;--no:#ff8a7a;--gobg:#123626;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+h1,h2{font-family:'Space Grotesk',Inter,sans-serif;margin:0}h1{font-size:26px}h2{font-size:16px;margin-bottom:8px}
+.wrap{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.sub{color:var(--mute);margin:4px 0 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px;min-width:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k b{display:block;font:600 20px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}.k span{color:var(--mute);font-size:12px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mute);font:11px Inter,sans-serif}
+.leg{display:flex;flex-wrap:wrap;gap:12px;color:var(--mute);font-size:12px;margin-top:6px}.leg i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mute);font-weight:500}
+td.w{white-space:normal;min-width:200px}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.EXPIRED{background:var(--warnbg);color:var(--warn)}.PRICE_LEVEL_TAKEN{background:var(--nobg);color:var(--no)}.NOGO{background:var(--nobg);color:var(--no)}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:12px}
+</style>
+<div class="wrap">
+<header><h1>NO GO dashboard</h1><p class="sub">What a NO GO request could look like over the next weeks, and the steps that lift the expected price. Scenarios built on assumptions you can change. Not a forecast, not advice.</p></header>
+<section class="card"><div class="ctl">
+<label>Bank<select id="bank"></select></label>
+<label>Market price (Bs)<input id="price" type="number" step="0.01" min="0"></label>
+<label>Shares outstanding (example, set the real one)<input id="out" type="number" min="1" step="1"></label>
+<label>Horizon (days)<input id="days" type="number" min="1" max="120" value="30"></label>
+<label>Daily volatility (%)<input id="vol" type="number" min="0.1" step="0.1" value="1.5"></label>
+<label>Drift per day, bear / base / bull (%)<span style="display:flex;gap:4px"><input id="d0" type="number" step="0.05" value="-0.10" style="width:33%"><input id="d1" type="number" step="0.05" value="0" style="width:33%"><input id="d2" type="number" step="0.05" value="0.10" style="width:33%"></span></label>
+</div><p id="err" class="note" hidden></p></section>
+<section class="kpis" id="kpis"></section>
+<section class="two">
+<div class="card"><h2>Share price scenarios (Bs)</h2><svg id="c1" viewBox="0 0 520 280" role="img" aria-label="Share price scenario bands"></svg><div class="leg" id="l1"></div></div>
+<div class="card"><h2>Market cap scenarios (Bs million)</h2><svg id="c2" viewBox="0 0 520 280" role="img" aria-label="Market cap scenario bands"></svg><div class="leg" id="l2"></div></div>
+</section>
+<section class="card"><h2>Path that raises the expected price</h2><p class="sub">Illustrative steps using the typical-reach rule from the decision gates (the service computes the real path per request). Each step must beat the one before it in expected net price per share (after a 0.5% fee). Steps that do not are dropped.</p><div class="tw"><table id="path"></table></div></section>
+<section class="card"><h2>Quotes that followed a NO GO</h2><p class="sub">Example rows. Status is set from the quote age and the order book level, as in the queue.</p><div class="tw"><table id="q"></table></div></section>
+</div>
+<script>
+const BANKS={"BCP":[20972.85,0.107],"BISA":[35.48,0.257],"BNB":[10.32,0.128],"Banco Union":[9.00,0.119],"BancoSol":[101.60,0.127],"FIE":[104.03,null],"Fortaleza":[57.70,0.048],"Ganadero":[239.37,0.181],"Mercantil Santa Cruz":[13.01,0.140]};
+const OUT_EX={"BCP":1e6,"BISA":3e7,"BNB":2e7,"Banco Union":8e7,"BancoSol":2e7,"FIE":1e7,"Fortaleza":1.2e7,"Ganadero":1e7,"Mercantil Santa Cruz":1.5e7};
+const $=id=>document.getElementById(id),Z=1.2816,FEE=0.005,fmt=(n,d=2)=>isFinite(n)?n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"-";
+const sel=$("bank");Object.keys(BANKS).forEach(b=>sel.add(new Option(b,b)));
+function setBank(){const b=sel.value;$("price").value=(BANKS[b][0]*0.9).toFixed(2);$("out").value=OUT_EX[b];draw()}
+sel.onchange=setBank;["price","out","days","vol","d0","d1","d2"].forEach(i=>$(i).oninput=draw);
+function num(id,min,max){const v=parseFloat($(id).value);return Number.isFinite(v)&&v>=min&&v<=max?v:null}
+function band(P,mu,s,t){const m=P*Math.exp(mu*t);const w=Math.exp(Z*s*Math.sqrt(t));return{lo:m/w,mid:m,hi:m*w}}
+function chart(svg,legend,P,days,drifts,s,scale,unit){
+ const W=520,H=280,L=52,R=12,T=10,B=28,cols=["--bear","--base","--bull"],names=["Bear","Base","Bull"];
+ const pts=drifts.map(mu=>Array.from({length:days+1},(_,t)=>band(P,mu,s,t)));
+ let lo=Infinity,hi=-Infinity;pts.forEach(a=>a.forEach(p=>{lo=Math.min(lo,p.lo);hi=Math.max(hi,p.hi)}));
+ const pad=(hi-lo)*0.05;lo=Math.max(0,lo-pad);hi+=pad;
+ const x=t=>L+(W-L-R)*t/days,y=v=>T+(H-T-B)*(1-(v*scale-lo*scale)/((hi-lo)*scale));
+ let o="";for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${fmt(v*scale,scale<1?0:(v*scale<100?2:0))}</text>`}
+ for(let i=0;i<=4;i++){const t=Math.round(days*i/4);o+=`<text x="${x(t)}" y="${H-8}" text-anchor="${i==4?"end":(i==0?"start":"middle")}">day ${t}</text>`}
+ pts.forEach((a,k)=>{const c=`var(${cols[k]})`;
+  o+=`<path d="${a.map((p,t)=>(t?"L":"M")+x(t).toFixed(1)+" "+y(p.hi).toFixed(1)).join("")}${a.slice().reverse().map((p,t)=>"L"+x(days-t).toFixed(1)+" "+y(p.lo).toFixed(1)).join("")}Z" fill="${c}" fill-opacity="0.12" stroke="none"/>`;
+  o+=`<path d="${a.map((p,t)=>(t?"L":"M")+x(t).toFixed(1)+" "+y(p.mid).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="2"/>`;
+  const e=a[days];o+=`<circle cx="${x(days)}" cy="${y(e.mid)}" r="3.5" fill="${c}"/>`});
+ svg.innerHTML=o;legend.innerHTML=names.map((n,k)=>`<span><i style="background:var(${cols[k]})"></i>${n} median, shaded 10th to 90th percentile</span>`).join("");
+ return pts.map(a=>a[days]);
+}
+function path(P,fair,days,s){
+ const reach=2*s*Math.sqrt(days),low=fair*0.85;
+ const steps=[["Exit now at market",P],["Time slices over the window",P*(1+0.2*reach*0.5)],["Wait for fair value (low end Bs "+fmt(low)+")",Math.max(P,low)*(1+0.05)],["Threshold at 50% of typical reach",P*(1+reach*0.5)],["Ladder, first rung at 90% of reach",P*(1+reach*0.9*0.8)]];
+ let best=-1,out=[];steps.forEach(([n,v])=>{const net=v*(1-FEE);if(net>best+1e-9){best=net;out.push([n,net])}});
+ $("path").innerHTML="<tr><th>Step</th><th>Expected net per share (Bs)</th><th>Change vs first step</th></tr>"+out.map(([n,v])=>`<tr><td class="w">${n}</td><td>${fmt(v)}</td><td>${fmt((v/out[0][1]-1)*100,1)}%</td></tr>`).join("");
+}
+function quotes(P,fair,limitMin){
+ const rows=[["Q-1042","desk",P,12,"An earlier buyer took this price level"],["Q-1043","retail",P*1.01,8,"The level was taken while approval was pending"],["Q-1044","desk",P*0.99,65,"Quote is older than the 15 minute desk limit"],["Q-1045","retail",P*1.02,31,"Quote is older than the 30 minute retail limit"]];
+ $("q").innerHTML="<tr><th>Quote</th><th>Role</th><th>Price (Bs)</th><th>Age (min)</th><th>Status</th><th>Next step</th></tr>"+rows.map(([id,r,p,age,why],i)=>{
+  const st=age>(r=="desk"?15:30)?"EXPIRED":"PRICE_LEVEL_TAKEN",nx=st=="EXPIRED"?"Enter a fresh quote":"Re-run at the next price tier";
+  return `<tr><td>${id}</td><td>${r}</td><td>${fmt(p)}</td><td>${age}</td><td><span class="chip ${st}">${st}</span></td><td class="w">${nx}. ${why}.</td></tr>`}).join("");
+}
+function draw(){
+ const P=num("price",0.0001,1e9),out=num("out",1,1e12),days=Math.round(num("days",1,120)||0),vol=num("vol",0.1,20),ds=["d0","d1","d2"].map(i=>num(i,-5,5));
+ const e=$("err");
+ if(P===null||out===null||!days||vol===null||ds.some(d=>d===null)){e.hidden=false;e.textContent="Fill every field with a valid number: price above 0, shares at least 1, horizon 1 to 120 days, volatility 0.1% to 20%, drift between -5% and 5%.";return}
+ e.hidden=true;const s=vol/100,drifts=ds.map(d=>d/100),fair=BANKS[sel.value][0];
+ const a=chart($("c1"),$("l1"),P,days,drifts,s,1,"Bs"),b=chart($("c2"),$("l2"),P*out,days,drifts,s,1e-6,"Bs m");
+ $("kpis").innerHTML=[["Price now",fmt(P)],["Fair value on file",fmt(fair)],["Market cap now (Bs m)",fmt(P*out/1e6,1)],["Base median, day "+days,fmt(a[1].mid)],["Base 10th to 90th",fmt(a[1].lo)+" to "+fmt(a[1].hi)],["Bull median market cap (Bs m)",fmt(b[2].mid*1e-6,1)]].map(([k,v])=>`<div class="card k"><b>${v}</b><span>${k}</span></div>`).join("");
+ path(P,fair,days,s);quotes(P,fair);
+}
+setBank();
+</script>

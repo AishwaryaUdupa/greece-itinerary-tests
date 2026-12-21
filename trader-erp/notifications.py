@@ -16,6 +16,8 @@ TEMPLATES = {
     "approval_needed": ("Approval needed: {bank} {strategy}", "A GO decision for {shares} shares of {bank} ({strategy}) needs: {step}.\nOpen the app to approve or reject."),
     "approved": ("Approved: {bank} {strategy}", "{actor} approved {strategy} on {shares} shares of {bank}. No order was placed by the system."),
     "rejected": ("Rejected: {bank} {strategy}", "{actor} rejected {strategy} on {shares} shares of {bank}. Reason: {reason}"),
+    "currency_service_down": ("Currency pressure feed is down", "The currency pressure service has been unreachable. {reason}\nDecisions that depend on it use the last known label and are marked as such until it recovers."),
+    "currency_service_up": ("Currency pressure feed is back", "The currency pressure service is reachable again. Current label: {reason}."),
     "quote_stale": ("Quote is stale: {bank}", "The quote for {bank} is older than the freshness limit. Enter a new quote before approving."),
 }
 
