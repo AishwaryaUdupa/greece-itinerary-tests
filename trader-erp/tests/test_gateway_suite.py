@@ -205,3 +205,14 @@ def test_queue_failure_is_reported_not_raised():
     r = g.submit(t, good())
     assert r["status"] == "UNAVAILABLE" and r["retryable"] and r["code"] == "queue_unavailable"
     assert g.stats["queued"] == 0 and g.submit(t, good())["status"] == "UNAVAILABLE"    # not marked seen, so a retry is possible
+
+
+def test_unexpected_error_names_stage_and_exception():
+    import decision as D
+    g, tk, _ = mk(); t = tk.issue("x", "desk", ["BISA"])
+    orig = D.decide
+    D.decide = lambda *a, **k: {}["gates"]          # simulates a bug inside the decision code
+    try: r = g.submit(t, good())
+    finally: D.decide = orig
+    assert r["status"] == "ERROR" and r["stage"] == "GO / NO GO decision" and r["exception"] == "KeyError"
+    assert r["code"] == "internal_KeyError" and "KeyError" in r["message"] and "try again" not in r["message"]

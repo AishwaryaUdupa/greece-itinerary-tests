@@ -3,7 +3,7 @@
 5 GO / NO GO  (NO GO returns recommendations, nothing is queued)  6 queue.
 Nothing raises to the caller: every outcome is a dict with a status."""
 from __future__ import annotations
-import hashlib, json, time
+import hashlib, json, logging, time
 import decision as D
 import messages as M
 from auth import FailurePatterns, RequestLedger, TokenService
@@ -11,6 +11,7 @@ from errors import AuthError, Forbidden, QueueUnavailable, TraderError
 from recommend import recommend
 from validation import validate_request
 
+log = logging.getLogger('trader.gateway')
 NUM = ("shares", "price", "fair_value", "min_price", "cost_basis", "limit", "volume")
 
 
@@ -70,9 +71,11 @@ class Gateway:
 
     # --- main entry ---------------------------------------------------------------------------
     def submit(self, token, raw, region="la_paz"):
+        stage = "token check"
         try:
             try: c = self.tokens.verify(token)
             except AuthError as e: self.stats["auth"] += 1; return {"status": "UNAUTHENTICATED", "message": str(e)}
+            stage = "input clean-up"
             payload, hints, issues = self.clean(raw)
             bank = payload.get("bank_id")
             if bank:
@@ -89,10 +92,12 @@ class Gateway:
                 for h in hints: self.habits.note(c.tenant, h)
                 r = self._fail(c.tenant, "input", fields, region=region)
                 return {"status": "REJECTED_AT_UI", "reached_queue": False, **self.msgs.explain(issues, raw if isinstance(raw, dict) else {}), "hints": hints, "habit": self.habits.habit(c.tenant), **r}
+            stage = "duplicate check"
             fp = self.fingerprint(c.tenant, payload); self._expire()
             if fp in self.seen:
                 self.stats["duplicates"] += 1
                 return {"status": "DUPLICATE", "reached_queue": False, "first_seen_s_ago": round(self.clock() - self.seen[fp], 1)}
+            stage = "GO / NO GO decision"
             # GO / NO GO with the data the user entered
             fair = payload.get("fair_value", self.fair.get(payload["bank_id"]))
             args = dict(role=c.role, strategy=payload.get("strategy", "threshold"), bank=payload["bank_id"], fair_value=fair, price=payload.get("price"),
@@ -101,10 +106,11 @@ class Gateway:
             extra = {k: payload[k] for k in ("roe", "volume", "limit") if k in payload}
             dec = D.decide(**args, **extra)
             if dec["decision"] != "GO":
-                self.stats["no_go"] += 1
+                self.stats["no_go"] += 1; stage = "recommendation"
                 rec = recommend(args["role"], args["strategy"], args["bank"], args["fair_value"], args["price"], args["shares"], args["window_days"], args["quote_age_min"], args["currency"], **extra)
                 self.patterns.fail(c.tenant, FailurePatterns.pattern("nogo", [g["name"] for g in dec["gates"] if g["status"] == "fail"]))
                 return {"status": "NO_GO" if dec["decision"] == "NO GO" else dec["decision"].replace(" ", "_"), "reached_queue": False, "gates": dec["gates"], "recommendation": rec}
+            stage = "queue"
             try:
                 q = self.queue.submit(payload)
             except Exception as e:
@@ -117,7 +123,10 @@ class Gateway:
         except TraderError as e:
             return {"status": "UNAVAILABLE" if e.retryable else "ERROR", "code": e.code, "message": str(e), "retryable": e.retryable}
         except Exception as e:                       # last net: never leak a stack trace to the caller
-            return {"status": "ERROR", "code": "internal", "message": "something went wrong; try again", "retryable": False}
+            log.exception("gateway failed during %s", stage)
+            kind = type(e).__name__
+            return {"status": "ERROR", "code": "internal_" + kind, "stage": stage, "exception": kind,
+                    "message": f"{stage} failed with {kind}: {e}" if str(e) else f"{stage} failed with {kind}", "retryable": False}
 
     def status(self, token, request_id):
         try: return {"status": "OK", **self.ledger.status(self.tokens.verify(token), request_id)}
