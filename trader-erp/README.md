@@ -54,3 +54,21 @@ Requests enter through `RequestQueue.submit()` and are processed first in, first
 | NO GO dashboard | `web/nogo.html` | Scenario bands for share price and market cap, rising-path table, EXPIRED / PRICE_LEVEL_TAKEN quotes. Scenarios, not forecasts. |
 
 Does this raise margin? Not by itself. These changes stop wasted and duplicate work, give clearer errors, and keep traders away from NO GO trades. Margin only moves if the strategy chosen sells at a higher net price, and that depends on assumed volatility and demand. Nothing here has been measured on real trades.
+
+### Trader desk page: workflow per role (web/index.html)
+
+Each role gets a step-by-step workflow strip that updates as you work, plus the new front-door and NO GO behaviour.
+
+| Role | Workflow |
+|---|---|
+| Retail trader | Enter inputs, front door, GO / NO GO on retail limits, confirm (or follow a recommendation), approvals and emails |
+| Desk trader | Same, with compliance as a second approver above Bs 100,000; approves analysts' recommendations |
+| Analyst | Same until the decision, then sends a recommendation to a desk trader |
+| Compliance | Sees only items waiting for compliance; approves, or rejects with a reason; desk and trader are emailed |
+| Admin | Edits role limits and strategies (validated, logged); can create roles; the next decision uses them |
+
+- Front door: numeric fields are text boxes that read `9,50`, `1.200,50`, `Bs 9`, `1h`; blank or invalid input shows "Not sent" with a fix per field; a repeat of an already-sent request is blocked as a duplicate.
+- NO GO: nothing is sent; a card lists a fix per failed gate (each with an Apply button), strategies that are GO, a rising-price path and prices within typical reach.
+- Approvals can be tested as EXPIRED or PRICE_LEVEL_TAKEN, with a retry.
+- "Simulate: the currency feed is down" shows the stale-label banner and queues the down email.
+- The decision rules (`// BEGIN DECIDE` block) are unchanged and still match the Python `decision.py`.
