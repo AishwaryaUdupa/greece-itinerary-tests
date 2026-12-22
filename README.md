@@ -16,7 +16,7 @@ See [docs/VALUE-ADDS.md](docs/VALUE-ADDS.md) for the voucher spend cap and other
 | Trader ERP (gateway, queue, workers, roles) | Python 3.10+, `pytest` | `cd trader-erp`, `python3 -m pytest tests -q` (73 tests, no network, no Kafka needed). |
 | Trader desk and NO GO dashboard pages | any browser | Open `trader-erp/web/index.html` and `trader-erp/web/nogo.html`. Nothing is sent anywhere; the page only queues emails in memory. |
 | Real Kafka (optional, not run in this project) | Docker, `pip install confluent-kafka` | `cd trader-erp/kafka_queue`, `docker compose up -d`, `./create-topics.sh`, then use `kafka_broker.py` in place of the in-memory broker. |
-| Deck and demo video | none, files are in `docs/` | `docs/pricing-to-go-nogo-end-to-end.pptx` (16 slides), `docs/demo.mp4` (8:52, captions), `docs/demo-voiceover.mp4` (with a robotic text-to-speech voice). For a human voice, record `docs/narration.md` and run `scripts/add-voiceover.sh voice.m4a`. |
+| Deck and demo video | none, files are in `docs/` | `docs/pricing-to-go-nogo-end-to-end.pptx` (17 slides), `docs/demo.mp4` (9:32, captions), `docs/demo-voiceover.mp4` (with a robotic text-to-speech voice). For a human voice, record `docs/narration.md` and run `scripts/add-voiceover.sh voice.m4a`. |
 
 Everything about prices, costs, volatility, limits and fees is an assumption until real data replaces it. Not financial advice. The trader ERP places no orders.
 
