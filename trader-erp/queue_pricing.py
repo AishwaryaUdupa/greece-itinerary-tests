@@ -37,7 +37,7 @@ def run(tiers, buyers, demand, ticks=12, wait_per_buyer=1, min_demand=1):
             fills.append({"tick": t, "buyer": b.id, "price": price, "qty": take})
         tiers[slow][1] = qty
         if qty == 0 and slow < fast: slow += 1                  # slow pointer: one tier per tick
-        trace.append({"tick": t, "slow": slow, "fast": fast, "price": tiers[slow][0]})
+        trace.append({"tick": t, "slow": slow, "fast": fast, "price": tiers[slow][0], "exit_price": price})
     out = {}
     for b in buyers:
         f = b.qty - left.get(b.id, b.qty)

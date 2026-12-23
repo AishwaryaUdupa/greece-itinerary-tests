@@ -72,3 +72,18 @@ Each role gets a step-by-step workflow strip that updates as you work, plus the 
 - Approvals can be tested as EXPIRED or PRICE_LEVEL_TAKEN, with a retry.
 - "Simulate: the currency feed is down" shows the stale-label banner and queues the down email.
 - The decision rules (`// BEGIN DECIDE` block) are unchanged and still match the Python `decision.py`.
+
+## Recommendation service with investor matrix and dynamic programming
+
+Separate from the gateway. `recommender_service.py` reads quotes and investor limits and emails users through the notification service.
+
+| Step | Where | What it does |
+|---|---|---|
+| Exit pointers | `queue_pricing.py`, `investors.exit_pointers` | The price tier the slow pointer trades at in each tick, in order. |
+| Investor matrix | `investors.py` | Rows are exit pointers, columns are investors. Each cell is COST (expected to buy), REVENUE (expected to sell), BOTH (two-sided, price between bid and ask, or crossed limits) or IDLE. A rule on stated limits, not a forecast. |
+| Buy better | `investors.buy_recommendations` | Investors willing to sell below the final exit pointer, cheapest first, with the saving per share. |
+| Best sale split | `profit_dp.max_sell_profit` | DP over tiers and shares: price, tier capacity, a fixed fee per tier used and a rate fee. Checked against brute force on 60 random cases. |
+| Best buy/sell sequence | `profit_dp.max_trade_profit` | DP with hold and cash states and a fee per sale over the exit-pointer prices. Checked against brute force on 80 random cases. |
+| Alerts | `RecommenderService.on_quote` | `price_surge` (rise of 3% or more from the baseline, then only after a further 1%), `better_value` (DP split beats selling at the first tier by 2% of the price), `better_buy` (an investor asks at least 2% below the buyer's target). Each is deduplicated, and a mail failure is recorded, not raised. |
+
+Limits: investor costs, bids and asks must be supplied (the demo uses examples); tier capacity counts each investor once, at the highest tier not above their bid, which is conservative; thresholds (3%, 2%, 1%) are settings; the first-tier baseline is a simple comparison, not what every trader does. No margin effect has been measured on real trades.

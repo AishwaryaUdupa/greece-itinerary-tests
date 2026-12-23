@@ -18,6 +18,9 @@ TEMPLATES = {
     "rejected": ("Rejected: {bank} {strategy}", "{actor} rejected {strategy} on {shares} shares of {bank}. Reason: {reason}"),
     "currency_service_down": ("Currency pressure feed is down", "The currency pressure service has been unreachable. {reason}\nDecisions that depend on it use the last known label and are marked as such until it recovers."),
     "currency_service_up": ("Currency pressure feed is back", "The currency pressure service is reachable again. Current label: {reason}."),
+    "price_surge": ("Price surge: {bank}", "{reason}"),
+    "better_value": ("Better value to sell: {bank}", "{reason}"),
+    "better_buy": ("Better price to buy: {bank}", "{reason}"),
     "quote_stale": ("Quote is stale: {bank}", "The quote for {bank} is older than the freshness limit. Enter a new quote before approving."),
 }
 
