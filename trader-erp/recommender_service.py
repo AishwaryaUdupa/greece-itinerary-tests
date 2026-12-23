@@ -3,7 +3,7 @@ exit is, and tells users through the notification service when the price surges 
 
 Steps in analyse():
  1 run the two-pointer tier queue (queue_pricing) -> exit pointers (the slow pointer's price at each tick)
- 2 put each exit pointer in a matrix against investors and mark each investor COST / REVENUE / BOTH / IDLE  (investors.py)
+ 2 put each exit pointer in a matrix against investors and mark each investor COST / REVENUE / REFINANCE / BOTH (no category if no limit is reached)  (investors.py)
  3 buy recommendations: investors willing to sell below the final exit pointer, cheapest first
  4 dynamic programming (profit_dp.py): best split of the user's sale across tiers, and best buy/sell sequence over time
 All numbers come from the inputs given; investor limits are stated limits, not predictions."""

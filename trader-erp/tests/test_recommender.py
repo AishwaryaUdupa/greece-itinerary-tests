@@ -13,12 +13,35 @@ from errors import ValidationFailed, ServiceUnavailable
 
 def test_classify_cost_revenue_both_idle():
     buyer, seller, two, none = Investor("b", 9, 10, bid=10), Investor("s", 9, 10, ask=11), Investor("m", 9, 10, bid=10, ask=12), Investor("x", 9, 10, bid=8)
-    assert INV.classify(buyer, 10) == INV.COST and INV.classify(buyer, 10.5) == INV.IDLE
-    assert INV.classify(seller, 11) == INV.REVENUE and INV.classify(seller, 10) == INV.IDLE
+    assert INV.classify(buyer, 10) == INV.COST and INV.classify(buyer, 10.5) is None
+    assert INV.classify(seller, 11) == INV.REVENUE and INV.classify(seller, 10) is None
     assert INV.classify(two, 11) == INV.BOTH                          # between bid and ask
     assert INV.classify(two, 10) == INV.COST and INV.classify(two, 12) == INV.REVENUE
     assert INV.classify(Investor("c", 9, 5, bid=11, ask=10), 10.5) == INV.BOTH   # crossed limits
-    assert INV.classify(none, 10) == INV.IDLE
+    assert INV.classify(none, 10) is None
+
+
+def test_refinance_reinvests_entire_proceeds():
+    r = Investor("r", 8.0, 20, bid=10.0, ask=10.5, reinvest=True)
+    assert INV.classify(r, 10.5) == INV.REFINANCE and INV.classify(r, 10.0) == INV.COST
+    assert INV.classify(Investor("p", 8.0, 20, ask=10.5), 10.5) == INV.REVENUE      # same limits, no reinvest flag
+    m = INV.build_matrix([10.5], [r])[0][0]
+    assert m["revenue_in"] == m["cost_out"] == m["reinvested"] == 210 and m["profit"] == pytest.approx(50)
+    s = INV.summarise([10.5], [[m]])[0]
+    assert s["refinance_qty"] == 20 and s["reinvested"] == 210 and s["buy_qty"] == 0 and s["revenue_in"] == s["cost_out"]
+
+
+def test_refinance_adds_demand_at_the_tier_where_it_sells():
+    r = Investor("r", 8.0, 20, bid=10.0, ask=10.5, reinvest=True)
+    assert INV.demand_by_tier([10.0, 10.5, 11.0], [r]) == {10.0: 0, 10.5: 20, 11.0: 0}
+    assert INV.demand_by_tier([10.0, 10.5, 11.0], [Investor("q", 8.0, 20, ask=10.2, reinvest=True)]) == {10.0: 0, 10.5: 20, 11.0: 0}   # first tier at or above the ask
+    assert INV.demand_by_tier([10.0], [Investor("z", 8.0, 20, ask=10.5, reinvest=True)]) == {10.0: 0}
+
+
+def test_reinvest_needs_an_ask_and_a_bool():
+    with pytest.raises(ValidationFailed) as e: INV.check_investors([Investor("a", 9, 5, bid=10, reinvest=True), Investor("b", 9, 5, ask=10, reinvest="yes")])
+    codes = {(i["row"], i["code"]) for i in e.value.info["issues"]}
+    assert (0, "needs_ask") in codes and (1, "type") in codes
 
 
 def test_matrix_shape_and_cash():
