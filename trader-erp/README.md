@@ -91,3 +91,11 @@ Separate from the gateway. `recommender_service.py` reads quotes and investor li
 | Alerts | `RecommenderService.on_quote` | `price_surge` (rise of 3% or more from the baseline, then only after a further 1%), `better_value` (DP split beats selling at the first tier by 2% of the price), `better_buy` (an investor asks at least 2% below the buyer's target). Each is deduplicated, and a mail failure is recorded, not raised. |
 
 Limits: investor costs, bids and asks must be supplied (the demo uses examples); tier capacity counts each investor once, at the highest tier not above their bid, which is conservative; thresholds (3%, 2%, 1%) are settings; the first-tier baseline is a simple comparison, not what every trader does. No margin effect has been measured on real trades.
+
+## Custom strategy and new investors (`custom_strategy.py`)
+The user picks one of the recommended sale plans, may change the quantity at any tier, and the pick is tested against the baselines.
+- `new_entrants(price, shares_outstanding, ...)`: synthetic new investors sized from the market cap (entrants hold a share of the free float): buyers, sellers, two-sided, and REFINANCE candidates (ask + `reinvest=True`). Shares outstanding are an example value, `banks.csv` has none.
+- `options(...)`: three recommended plans: first tier (baseline), best split across all tiers (DP), best split using only tiers the price reaches at least half the time.
+- `pick(...)`: the user's choice, checked against tier demand and the holding.
+- `compare(...)` / `run_comparison(...)`: every plan runs on the same seeded price paths (mean change 0, 1.5% a day), in a market without and with the new investors. Reports mean profit, mean uplift against the baseline with its standard error, win rate and the 5th-percentile profit.
+Not wired into the gateway, decision gates or the Trader desk page yet. Simulated data only: it shows how the plans behave, it does not measure a margin.
