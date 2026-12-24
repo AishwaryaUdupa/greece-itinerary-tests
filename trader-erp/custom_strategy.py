@@ -117,15 +117,38 @@ def pick(opts, plan_id, tiers_cap, qty, edits=None, name="custom"):
 
 
 # ---- 4 evaluation on shared paths -----------------------------------------------------------------------------------------
-def outcome(plan, path, qty, cost_basis, fixed_fee, rate, fill_rate, start):
-    hi, last = path; profit = 0.0; sold = 0
+def outcome_detail(plan, path, qty, cost_basis, fixed_fee, rate, fill_rate, start):
+    """(profit, fees, gross proceeds) for one path. Fees are paid to the banker."""
+    hi, last = path; profit = fees = gross = 0.0; sold = 0
     for p, q in plan.legs:
         if p <= start: x = q                                        # demand that is there now fills in full
         else: x = int(q * fill_rate) if hi >= p else 0              # a higher tier only fills if the price reached it, and only part of it
-        if x: profit += x * (p * (1 - rate) - cost_basis) - fixed_fee; sold += x
+        if x: profit += x * (p * (1 - rate) - cost_basis) - fixed_fee; fees += fixed_fee + rate * x * p; gross += x * p; sold += x
     left = qty - sold                                                # unsold shares go at the last price of the window
-    if left > 0: profit += left * (last * (1 - rate) - cost_basis) - fixed_fee
-    return profit
+    if left > 0: profit += left * (last * (1 - rate) - cost_basis) - fixed_fee; fees += fixed_fee + rate * left * last; gross += left * last
+    return profit, fees, gross
+
+
+def outcome(plan, path, qty, cost_basis, fixed_fee, rate, fill_rate, start):
+    return outcome_detail(plan, path, qty, cost_basis, fixed_fee, rate, fill_rate, start)[0]
+
+
+def earnings(plans, paths, qty, cost_basis, start, fixed_fee=50.0, rate=0.005, fill_rate=0.7):
+    """Who earns what, averaged over the paths. banker = fees paid (revenue before the banker's own costs, which are not known).
+    investor = the selling investor's net profit and its return on the cost of the shares sold."""
+    out = []
+    for pl in plans:
+        d = [outcome_detail(pl, pa, qty, cost_basis, fixed_fee, rate, fill_rate, start) for pa in paths]
+        gross, fees, prof = (statistics.fmean(x[i] for x in d) for i in (2, 1, 0))
+        out.append({"id": pl.id, "banker_fees": round(fees, 2), "banker_fee_pct_of_proceeds": round(100 * fees / gross, 3),
+                    "investor_profit": round(prof, 2), "investor_return_pct": round(100 * prof / (qty * cost_basis), 3)})
+    return out
+
+
+def counterparties(ladder, investors):
+    """Other investors at each price by stated limits: what sellers would book (qty x (price - cost)) and what refinancers put back in."""
+    s = INV.summarise(ladder, INV.build_matrix(ladder, investors))
+    return [{"price": r["price"], "seller_profit": round(r["investor_profit"], 2), "refinance_qty": r["refinance_qty"], "reinvested": round(r["reinvested"], 2), "buy_qty": r["buy_qty"]} for r in s]
 
 
 def compare(plans, paths, qty, cost_basis, start, fixed_fee=50.0, rate=0.005, fill_rate=0.7, baseline_id="first_tier"):
@@ -150,5 +173,6 @@ def run_comparison(price, shares_outstanding, existing, qty, cost_basis, days=10
         mine = pick(opts, pick_id, tiers_cap, qty, edits)
         mat = INV.summarise(ladder, INV.build_matrix(ladder, invs))
         rep["markets"][name] = {"investors": len(invs), "refinance_candidates": sum(1 for i in invs if i.reinvest), "demand": {p: c for p, c in tiers_cap if c},
-                                "refinance_qty_at_top_tier": mat[-1]["refinance_qty"], "results": compare(opts + [mine], paths, qty, cost_basis, price, fixed_fee, rate, fill_rate)}
+                                "refinance_qty_at_top_tier": mat[-1]["refinance_qty"], "results": compare(opts + [mine], paths, qty, cost_basis, price, fixed_fee, rate, fill_rate),
+            "earnings": earnings(opts + [mine], paths, qty, cost_basis, price, fixed_fee, rate, fill_rate), "counterparties": counterparties(ladder, invs)}
     return rep

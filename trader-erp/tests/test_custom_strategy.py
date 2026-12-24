@@ -78,3 +78,23 @@ def test_new_investors_add_demand_so_more_of_the_holding_can_be_placed():
     assert sum(a["demand"].values()) < sum(b["demand"].values())
     assert sum(q for _, q in next(x for x in a["results"] if x["id"] == "first_tier")["legs"]) < 2000      # only 200 shares of demand today
     assert sum(q for _, q in next(x for x in b["results"] if x["id"] == "first_tier")["legs"]) == 2000
+
+
+def test_earnings_split_between_banker_and_investor():
+    plan = C.Plan("p", "p", ((10.0, 100),))
+    path = (10.0, 10.0)
+    profit, fees, gross = C.outcome_detail(plan, path, 100, 9.0, 10.0, 0.01, 0.5, 10.0)
+    assert gross == 1000 and fees == pytest.approx(10 + 10) and profit == pytest.approx(100 * (10 * 0.99 - 9) - 10)
+    assert profit == pytest.approx(gross - 100 * 9.0 - fees)                                # nothing is lost between the two sides
+    e = C.earnings([plan], [path], 100, 9.0, 10.0, 10.0, 0.01)[0]
+    assert e["banker_fees"] == 20 and e["banker_fee_pct_of_proceeds"] == 2.0 and e["investor_return_pct"] == pytest.approx(100 * profit / 900, abs=0.001)
+
+
+def test_run_comparison_reports_earnings_and_counterparties():
+    r = C.run_comparison(10.0, 2_000_000, EX, qty=2000, cost_basis=9.4, paths_n=200)
+    for m in r["markets"].values():
+        assert [e["id"] for e in m["earnings"]] == [x["id"] for x in m["results"]]
+        assert all(e["banker_fees"] > 0 for e in m["earnings"])
+        assert all(c["reinvested"] >= 0 for c in m["counterparties"])
+    for m in r["markets"].values():
+        for e, x in zip(m["earnings"], m["results"]): assert e["investor_profit"] == pytest.approx(x["mean_profit"], abs=0.02)
